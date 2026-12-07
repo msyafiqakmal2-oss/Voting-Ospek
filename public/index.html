@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voting Ajuan Logo, Nama & Tagline OSPEK 2027 — UNIDA Gontor (Firebase Real-Time)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,700;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col selection:bg-cyan-600 selection:text-white">
+  <div class="h-1.5 w-full bg-gradient-to-r from-[#0B2545] via-[#0097B2] to-[#D4AF37]"></div>
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+      <div class="flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-[#0B2545] to-[#0097B2] p-0.5 shadow-md">
+          <div class="w-full h-full bg-white rounded-[10px] flex items-center justify-center">
+            <svg class="w-7 h-7 text-[#0097B2]" viewBox="0 0 64 64" fill="none">
+              <path d="M32 8L10 20V44L32 56L54 44V20L32 8Z" stroke="#0097B2" stroke-width="3.5" fill="#E0F7FA"/>
+              <path d="M22 36C22 28 32 22 32 22C32 22 42 28 42 36V44H22V36Z" fill="#0B2545"/>
+              <path d="M16 42C24 40 32 45 32 45C32 45 40 40 48 42" stroke="#D4AF37" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-base sm:text-lg tracking-tight text-[#0B2545]">UNIDA GONTOR</span>
+            <span class="hidden sm:inline-block px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-cyan-50 text-[#0097B2] border border-cyan-200 rounded-full">OSPEK 2027</span>
+            <span id="sync-status" class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 rounded-full">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span> Menghubungkan...
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 font-medium">Portal Ajuan & Voting Real-Time (Meeting Panitia)</p>
+        </div>
+      </div>
+      <nav class="flex items-center gap-1.5 sm:gap-3">
+        <button type="button" onclick="switchTab('gallery')" id="nav-gallery" class="nav-btn active px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition">Galeri Voting</button>
+        <button type="button" onclick="switchTab('drop')" id="nav-drop" class="nav-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition">+ Drop Ajuan</button>
+        <button type="button" onclick="switchTab('admin')" id="nav-admin" class="nav-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+          <span>Admin</span><span class="w-2 h-2 rounded-full bg-amber-500"></span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <section class="relative overflow-hidden bg-gradient-to-r from-[#0B2545] via-[#133B6B] to-[#0097B2] text-white">
+    <div class="absolute inset-0 opacity-10 pattern-grid"></div>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <div class="max-w-2xl">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-xs font-medium text-cyan-200 mb-3">
+          <span>✦ Universitas Darussalam Gontor — Kampus Siman</span>
+        </div>
+        <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+          AJUAN LOGO, NAMA, DAN TAGLINE <span class="text-[#FDE047]">OSPEK 2027</span>
+        </h1>
+        <p class="text-cyan-100/90 text-xs sm:text-sm mt-2 leading-relaxed">
+          <em>"The Fountain of Wisdom"</em> — Telusuri setiap slide presentasi PPTX beserta gambar konten asli, tata letak slide, serta filosofi lengkapnya secara <strong>real-time</strong> bersama peserta meeting.
+        </p>
+      </div>
+      <div class="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 sm:w-80 shrink-0">
+        <label class="block text-[11px] font-bold uppercase tracking-wider text-cyan-200 mb-1.5">Identitas Peserta Meeting (NIM / Nama)</label>
+        <input type="text" id="voter-id" placeholder="Masukkan NIM atau Nama Anda..." class="w-full bg-white text-slate-900 placeholder-slate-400 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-400" />
+        <p class="text-[11px] text-cyan-100/80 mt-1.5">1 NIM/Nama berlaku 1 suara per ajuan karya.</p>
+      </div>
+    </div>
+  </section>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div id="config-warning" class="hidden mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <strong class="font-extrabold">Mode Demo Lokal Aktif:</strong> Kamu belum menempelkan <code class="bg-amber-100 px-1.5 py-0.5 rounded font-bold">firebaseConfig</code> di file <code class="bg-amber-100 px-1.5 py-0.5 rounded font-bold">public/js/firebase-config.js</code>. Isi konfigurasi Firebase milikmu agar voting sinkron real-time antar peserta meeting!
+      </div>
+    </div>
+
+    <section id="tab-gallery" class="tab-section space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="setCategoryFilter('all')" class="cat-pill active px-3.5 py-1.5 rounded-lg text-xs font-bold transition" data-cat="all">Semua Ajuan</button>
+          <button type="button" onclick="setCategoryFilter('Paket Lengkap (PPTX/PDF)')" class="cat-pill px-3.5 py-1.5 rounded-lg text-xs font-bold transition" data-cat="Paket Lengkap (PPTX/PDF)">Paket PPTX / PDF</button>
+          <button type="button" onclick="setCategoryFilter('Logo OSPEK')" class="cat-pill px-3.5 py-1.5 rounded-lg text-xs font-bold transition" data-cat="Logo OSPEK">Ajuan Logo</button>
+          <button type="button" onclick="setCategoryFilter('Nama & Tagline')" class="cat-pill px-3.5 py-1.5 rounded-lg text-xs font-bold transition" data-cat="Nama & Tagline">Nama & Tagline</button>
+        </div>
+        <div class="relative sm:w-64">
+          <input type="text" id="search-input" oninput="renderGallery()" placeholder="Cari nama ajuan / kelas..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-[#0097B2]" />
+        </div>
+      </div>
+      <div id="gallery-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+    </section>
+
+    <section id="tab-drop" class="tab-section hidden">
+      <div class="max-w-4xl mx-auto bg-white border border-slate-200 rounded-3xl shadow-sm overflow-hidden">
+        <div class="bg-gradient-to-r from-[#0B2545] to-[#0097B2] px-6 sm:px-8 py-6 text-white">
+          <h2 class="text-xl sm:text-2xl font-bold">Drop File Ajuan OSPEK 2027 (Sync Real-Time ke Meeting)</h2>
+          <p class="text-cyan-100 text-xs sm:text-sm mt-1">Seret & lepas file <strong>.PPTX</strong> beserta gambar logo <strong>.PNG/.JPG/.SVG</strong>. Seluruh slide dan gambar konten akan langsung tersinkron ke layar seluruh peserta meeting!</p>
+        </div>
+        <form id="drop-form" onsubmit="submitProposal(event)" class="p-6 sm:p-8 space-y-6">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Upload Berkas Presentasi & Lampiran Logo *</label>
+              <span id="file-count-badge" class="text-xs font-bold text-[#0097B2]">0 file dipilih</span>
+            </div>
+            <div id="drop-zone" class="border-2 border-dashed border-[#0097B2]/50 hover:border-[#0097B2] bg-cyan-50/40 hover:bg-cyan-50/80 rounded-2xl p-7 text-center cursor-pointer transition relative">
+              <input type="file" id="file-input" multiple accept=".pptx,.ppt,.pdf,.png,.jpg,.jpeg,.svg" class="hidden" onchange="handleFileSelect(event)" />
+              <div class="space-y-2">
+                <div class="w-14 h-14 mx-auto rounded-2xl bg-white shadow-sm border border-cyan-100 flex items-center justify-center text-[#0097B2]">
+                  <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                  </svg>
+                </div>
+                <p class="text-sm font-bold text-[#0B2545]">Seret & lepas file PPTX, PDF, atau gambar logo di sini, atau <span class="text-[#0097B2] underline">pilih file</span></p>
+                <p class="text-xs text-slate-500">Otomatis mengekstrak seluruh teks & gambar visual tiap slide untuk ditampilkan saat meeting.</p>
+              </div>
+            </div>
+            <div id="dropped-files-list" class="mt-3 space-y-2"></div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Usulan Nama OSPEK 2027 *</label>
+              <input type="text" id="prop-name" required placeholder="Contoh: AKHYAAR / AL-FATIH" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-[#0097B2]" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Kategori Ajuan *</label>
+              <select id="prop-category" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-[#0097B2]">
+                <option value="Paket Lengkap (PPTX/PDF)">Paket Lengkap (PPTX/PDF)</option>
+                <option value="Logo OSPEK">Logo OSPEK</option>
+                <option value="Nama & Tagline">Nama & Tagline</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Usulan Tagline OSPEK 2027 *</label>
+            <input type="text" id="prop-tagline" required placeholder="Contoh: Faithful, Thoughtful, Impactful" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0097B2]" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Pengaju / Nama Tim *</label>
+              <input type="text" id="prop-author" required placeholder="Contoh: Perwakilan Kelas A" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0097B2]" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Kelas / Kampus UNIDA *</label>
+              <input type="text" id="prop-class" required placeholder="Contoh: Kelas A - Siman" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0097B2]" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Filosofi & Makna Desain Logo *</label>
+              <textarea id="prop-logo-meaning" rows="3" required placeholder="Jelaskan arti bentuk simbol, kaligrafi, jumlah lengkungan, serta makna kombinasi warna pada logo..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0097B2]"></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Filosofi Nama & Visi Tagline *</label>
+              <textarea id="prop-desc" rows="3" required placeholder="Jelaskan asal kata nama usulan, nilai kepesantrenan UNIDA Gontor, dan harapan untuk mahasiswa baru OSPEK 2027..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0097B2]"></textarea>
+            </div>
+          </div>
+
+          <button type="submit" id="submit-btn" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#0B2545] to-[#0097B2] hover:opacity-95 text-white font-bold text-sm shadow-lg shadow-cyan-900/15 transition">
+            Kirim Ajuan & Sinkronkan ke Galeri Voting
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <section id="tab-admin" class="tab-section hidden">
+      <div id="admin-lock" class="max-w-md mx-auto bg-white border border-slate-200 rounded-3xl p-8 text-center shadow-sm mt-6">
+        <div class="w-12 h-12 rounded-2xl bg-cyan-50 text-[#0097B2] flex items-center justify-center mx-auto mb-3 font-extrabold">🔒</div>
+        <h2 class="text-xl font-bold text-[#0B2545]">Panel Panitia / Admin OSPEK</h2>
+        <p class="text-slate-500 text-xs mt-1 mb-5">Masukkan PIN Panitia untuk melihat rekapitulasi suara, riwayat pemilih, dan ekspor laporan (Default: <code class="text-[#0097B2] font-bold">unida2027</code>)</p>
+        <input type="password" id="admin-pin" placeholder="Masukkan PIN Admin..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm mb-3 text-center focus:outline-none focus:border-[#0097B2]" />
+        <button type="button" onclick="unlockAdmin()" class="w-full py-2.5 rounded-xl bg-[#0B2545] text-white font-bold text-sm hover:bg-[#133B6B] transition">Buka Rekapitulasi</button>
+      </div>
+
+      <div id="admin-dashboard" class="hidden space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <div>
+            <h2 class="text-xl font-extrabold text-[#0B2545]">Rekapitulasi Real-Time Voting OSPEK 2027</h2>
+            <p class="text-xs text-slate-500">Universitas Darussalam Gontor — Kampus Siman</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="seedInitialDemos()" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold hover:bg-slate-200">+ Muat Contoh Ajuan</button>
+            <button type="button" onclick="exportReport('csv')" class="px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold hover:bg-emerald-100">Unduh Rekap CSV</button>
+            <button type="button" onclick="exportReport('json')" class="px-3.5 py-2 rounded-xl bg-cyan-50 text-[#0097B2] border border-cyan-200 text-xs font-bold hover:bg-cyan-100">Unduh JSON</button>
+            <button type="button" onclick="resetAllVotes()" class="px-3.5 py-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold hover:bg-rose-100">Reset Suara</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" id="admin-stats"></div>
+        <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-3.5">Rank</th>
+                  <th class="px-4 py-3.5">Nama & Tagline Ajuan</th>
+                  <th class="px-4 py-3.5">Pengaju / Kelas</th>
+                  <th class="px-4 py-3.5">Lampiran Berkas</th>
+                  <th class="px-4 py-3.5">Perolehan Suara</th>
+                  <th class="px-4 py-3.5 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="admin-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bg-[#0B2545] text-white mt-12">
+    <div class="h-1 bg-[#0097B2]"></div>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+      <span class="font-bold tracking-wide">unida.gontor.ac.id</span>
+      <span class="font-serif italic text-cyan-200 text-sm">The Fountain of Wisdom — OSPEK 2027</span>
+    </div>
+  </footer>
+
+  <div id="detail-modal" class="fixed inset-0 z-50 hidden bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-5xl w-full max-h-[94vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200">
+      <div class="bg-gradient-to-r from-[#0B2545] to-[#0097B2] px-6 py-4 text-white flex items-center justify-between shrink-0">
+        <div>
+          <span id="modal-badge" class="text-[10px] uppercase tracking-wider font-bold px-2.5 py-0.5 rounded-full bg-white/15 text-cyan-100">Kategori</span>
+          <h3 id="modal-title" class="font-extrabold text-xl mt-0.5">Detail Ajuan</h3>
+        </div>
+        <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white text-xl font-bold transition">&times;</button>
+      </div>
+      <div class="bg-slate-50 border-b border-slate-200 px-6 flex items-center gap-3 overflow-x-auto shrink-0">
+        <button type="button" onclick="switchModalTab('presentation')" id="mtab-presentation" class="modal-tab active py-3 px-3 text-xs font-bold border-b-2 transition whitespace-nowrap">
+          1. Presentasi PPTX & Deskripsi Lengkap (<span id="mtab-slides-count">0</span> Slide)
+        </button>
+        <button type="button" onclick="switchModalTab('files')" id="mtab-files" class="modal-tab py-3 px-3 text-xs font-bold border-b-2 transition whitespace-nowrap">
+          2. Semua File & Lampiran Logo (<span id="mtab-files-count">0</span>)
+        </button>
+        <button type="button" onclick="switchModalTab('voters')" id="mtab-voters" class="modal-tab py-3 px-3 text-xs font-bold border-b-2 transition whitespace-nowrap">
+          3. Statistik & Log Pemilih (<span id="mtab-votes-count">0</span>)
+        </button>
+      </div>
+      <div id="modal-body" class="p-5 sm:p-6 overflow-y-auto flex-1 space-y-6"></div>
+      <div id="modal-footer" class="bg-slate-50 border-t border-slate-200 px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0"></div>
+    </div>
+  </div>
+
+  <div id="zoom-modal" class="fixed inset-0 z-[60] hidden bg-black/90 backdrop-blur-md flex items-center justify-center p-4" onclick="closeZoom()">
+    <div class="max-w-5xl w-full flex flex-col items-center" onclick="event.stopPropagation()">
+      <div class="w-full flex items-center justify-between text-white mb-3">
+        <span id="zoom-caption" class="text-xs font-bold text-cyan-200">Preview Visual</span>
+        <button type="button" onclick="closeZoom()" class="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold">Tutup Zoom ✕</button>
+      </div>
+      <img id="zoom-img" src="" class="max-h-[80vh] max-w-full rounded-2xl shadow-2xl bg-white object-contain" />
+    </div>
+  </div>
+
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-[#0B2545] text-white border border-cyan-400/40 px-4 py-3 rounded-xl shadow-xl text-xs font-semibold"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

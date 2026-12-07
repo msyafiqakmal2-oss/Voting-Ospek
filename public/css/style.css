@@ -1,0 +1,12 @@
+body { font-family: 'Plus Jakarta Sans', sans-serif; }
+.font-serif { font-family: 'Playfair Display', serif; }
+.pattern-grid { background-image: radial-gradient(#ffffff 1px, transparent 1px); background-size: 22px 22px; }
+.nav-btn { color: #475569; cursor: pointer; }
+.nav-btn:hover { background-color: #f1f5f9; color: #0B2545; }
+.nav-btn.active { background-color: #0B2545; color: #ffffff; }
+.cat-pill { background-color: #f1f5f9; color: #475569; cursor: pointer; }
+.cat-pill:hover { background-color: #e2e8f0; }
+.cat-pill.active { background-color: #0097B2; color: #ffffff; }
+.modal-tab { color: #64748b; border-color: transparent; cursor: pointer; }
+.modal-tab:hover { color: #0B2545; }
+.modal-tab.active { color: #0097B2; border-color: #0097B2; }
