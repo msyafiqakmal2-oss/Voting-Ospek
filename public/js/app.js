@@ -8,7 +8,7 @@ import { firebaseConfig } from "./firebase-config.js";
 const COLLECTION_NAME = "ospek2027_proposals";
 const LOCAL_FALLBACK_KEY = "unida_ospek_2027_firebase_fallback_v2";
 const VOTERS_LOCAL_KEY = "unida_ospek_2027_voters_local_v2";
-const ADMIN_PIN = "unida2027";
+const ADMIN_PIN = "panitiaospek2027"; // Ganti dengan PIN rahasia panitia jika perlu
 
 let db = null;
 let isFirebaseReady = false;
@@ -335,14 +335,43 @@ function renderDroppedFilesList() {
 
 window.removePendingFile = function(index) { pendingFiles.splice(index, 1); renderDroppedFilesList(); };
 
+async function shrinkProposalIfTooBig(propObj) {
+  propObj.files.forEach(f => {
+    if (f.slides && f.slides.length > 0 && f.extractedImages) {
+      f.extractedImages = [];
+    }
+  });
+
+  let sizeBytes = new Blob([JSON.stringify(propObj)]).size;
+  if (sizeBytes <= 850000) return propObj;
+
+  for (const f of propObj.files) {
+    if (f.fileDataUrl && f.fileDataUrl.startsWith("data:image")) {
+      f.fileDataUrl = await compressImageDataUrl(f.fileDataUrl, 480, 0.55);
+    }
+    if (f.slides) {
+      for (const s of f.slides) {
+        if (s.images && s.images.length > 0) {
+          const resized = [];
+          for (const imgUrl of s.images) {
+            resized.push(await compressImageDataUrl(imgUrl, 480, 0.55));
+          }
+          s.images = resized;
+        }
+      }
+    }
+  }
+  return propObj;
+}
+
 window.submitProposal = async function(e) {
   e.preventDefault();
   if (pendingFiles.length === 0) { showToast("Silakan drop minimal 1 file terlebih dahulu!"); return; }
   const submitBtn = document.getElementById("submit-btn");
-  if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Menyimpan & Menyinkronkan..."; }
+  if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Mengoptimalkan & Menyinkronkan..."; }
 
-  const id = "prop-" + Date.now();
-  const newProp = {
+  const id = "prop-" + Date.now() + "-" + Math.floor(Math.random() * 1000);
+  let newProp = {
     id, orderTs: Date.now(),
     name: document.getElementById("prop-name").value.trim(),
     tagline: document.getElementById("prop-tagline").value.trim(),
@@ -357,11 +386,15 @@ window.submitProposal = async function(e) {
   };
 
   try {
-    const approxBytes = new Blob([JSON.stringify(newProp)]).size;
+    newProp = await shrinkProposalIfTooBig(newProp);
+    const finalBytes = new Blob([JSON.stringify(newProp)]).size;
+
+    if (finalBytes > 1000000) {
+      alert("Ukuran gambar di dalam PPTX terlalu besar (" + (finalBytes / 1024).toFixed(0) + " KB). Kurangi beberapa foto dekorasi di dalam PPTX atau unggah versi PDF + PNG logo.");
+      return;
+    }
+
     if (isFirebaseReady && db) {
-      if (approxBytes > 980000) {
-        newProp.files.forEach(f => { if (f.extractedImages?.length > 6) f.extractedImages = f.extractedImages.slice(0, 6); });
-      }
       await setDoc(doc(db, COLLECTION_NAME, id), newProp);
     } else {
       proposalsCache.unshift(newProp);
@@ -374,7 +407,7 @@ window.submitProposal = async function(e) {
     showToast(`Ajuan "${newProp.name}" berhasil dikirim!`);
     switchTab("gallery");
   } catch (err) {
-    showToast("Gagal mengunggah ke Firebase: " + err.message);
+    alert("Gagal mengunggah ke Firebase: " + err.message);
   } finally {
     if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Kirim Ajuan & Sinkronkan ke Galeri Voting"; }
   }
@@ -394,14 +427,15 @@ window.seedInitialDemos = async function() {
 function getCardBanner(item) {
   const files = item.files || [];
   const imgFile = files.find(f => ["PNG", "JPG", "JPEG", "SVG"].includes(f.fileType) && f.fileDataUrl);
-  const pptxWithImg = files.find(f => f.extractedImages?.length > 0);
+  const pptxWithImg = files.find(f => (f.extractedImages?.length > 0) || (f.slides && f.slides.some(s => s.images?.length > 0)));
+  const firstSlideImg = pptxWithImg?.extractedImages?.[0] || pptxWithImg?.slides?.find(s => s.images?.length > 0)?.images?.[0];
   const totalSlides = files.reduce((acc, f) => acc + (f.slides ? f.slides.length : 0), 0);
 
   if (imgFile) {
     return `<div class="w-full h-full relative bg-white flex items-center justify-center p-4 group"><img src="${imgFile.fileDataUrl}" class="max-h-full max-w-full object-contain transition group-hover:scale-105" /><span class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-[#0B2545]/85 text-white">Klik Detail & Slide (${totalSlides || files.length})</span></div>`;
   }
-  if (pptxWithImg) {
-    return `<div class="w-full h-full relative bg-slate-900 flex items-center justify-center overflow-hidden group"><img src="${pptxWithImg.extractedImages[0]}" class="w-full h-full object-contain opacity-95 transition group-hover:scale-105" /><span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-amber-500 text-white shadow">PPTX • ${totalSlides} SLIDE</span><span class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-black/75 text-cyan-200">Klik untuk Next Slide →</span></div>`;
+  if (pptxWithImg && firstSlideImg) {
+    return `<div class="w-full h-full relative bg-slate-900 flex items-center justify-center overflow-hidden group"><img src="${firstSlideImg}" class="w-full h-full object-contain opacity-95 transition group-hover:scale-105" /><span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-amber-500 text-white shadow">PPTX • ${totalSlides} SLIDE</span><span class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-black/75 text-cyan-200">Klik untuk Next Slide →</span></div>`;
   }
   const primaryFile = files[0] || { fileName: "Dokumen Ajuan", fileType: "PPTX", fileSize: "-" };
   return `<div class="w-full h-full bg-gradient-to-br from-[#0B2545] via-[#133B6B] to-[#0097B2] p-5 flex flex-col justify-between text-white relative overflow-hidden group"><div class="flex items-center justify-between z-10"><span class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold tracking-wider bg-amber-500 text-white">${primaryFile.fileType} • ${totalSlides > 0 ? totalSlides + " SLIDE" : files.length + " FILE"}</span><span class="text-[11px] text-cyan-200 font-medium group-hover:underline">Klik Lihat Slide →</span></div><div class="my-auto text-center z-10"><p class="text-[10px] uppercase tracking-widest text-cyan-200 mb-1">OSPEK 2027 • UNIDA GONTOR</p><h4 class="text-xl font-extrabold tracking-wide text-[#FDE047] uppercase">${item.name}</h4><p class="text-xs text-white/90 italic mt-1 line-clamp-2">"${item.tagline}"</p></div><div class="text-[11px] text-cyan-100/90 truncate bg-black/20 px-3 py-1.5 rounded-lg z-10">📎 ${primaryFile.fileName}</div></div>`;
@@ -503,7 +537,7 @@ window.switchModalTab = function(tabName) {
     const allSlides = files.flatMap(f => (f.slides || []).map(s => ({ ...s, sourceFile: f.fileName })));
     const logoImages = files.flatMap(f => [
       ...(["PNG", "JPG", "JPEG", "SVG"].includes(f.fileType) && f.fileDataUrl ? [{ url: f.fileDataUrl, label: f.fileName }] : []),
-      ...(f.extractedImages || []).map((url, idx) => ({ url, label: `Aset Visual #${idx + 1} (${f.fileName})` }))
+      ...(f.slides || []).flatMap(s => (s.images || []).map((url, idx) => ({ url, label: `Slide #${s.slideNum} — ${s.title}` })))
     ]);
 
     let slideDeckHtml = "";
@@ -666,7 +700,7 @@ window.unlockAdmin = function() {
     document.getElementById("admin-lock").classList.add("hidden");
     document.getElementById("admin-dashboard").classList.remove("hidden");
     renderAdmin();
-  } else { showToast("PIN Admin salah! Gunakan PIN: unida2027"); }
+  } else { showToast("PIN Admin salah! Akses ditolak."); }
 };
 
 window.renderAdmin = function() {
