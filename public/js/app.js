@@ -7,7 +7,7 @@ import { firebaseConfig } from "./firebase-config.js";
 
 const COLLECTION_NAME = "ospek2027_proposals";
 const LOCAL_FALLBACK_KEY = "unida_ospek_2027_firebase_fallback_v3";
-const ADMIN_PIN = "panitiaospek2027"; // Ganti dengan PIN rahasia panitia
+const ADMIN_PIN = "panitiaospek2027";
 const MAX_VOTES_PER_CATEGORY = 3;
 
 let db = null;
@@ -92,7 +92,6 @@ function showToast(message) {
   setTimeout(() => toast.classList.add("hidden"), 3800);
 }
 
-// Hitung jumlah suara yang sudah dipakai oleh kampus tertentu pada kategori tertentu
 function getCampusVotesUsedInCategory(campusName, categoryName) {
   if (!campusName) return 0;
   return getProposals()
@@ -181,7 +180,9 @@ window.handleFileSelect = function(e) {
 
 async function handleMultipleFiles(fileList) {
   const allowed = ["PPTX", "PPT", "PDF", "PNG", "JPG", "JPEG", "SVG"];
-  for (const file of Array.from(fileList)) {
+  const sortedFiles = Array.from(fileList).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+  for (const file of sortedFiles) {
     const ext = file.name.split(".").pop().toUpperCase();
     if (!allowed.includes(ext)) { showToast(`File "${file.name}" dilewati.`); continue; }
     const sizeMB = (file.size / (1024 * 1024)).toFixed(2) + " MB";
@@ -191,17 +192,16 @@ async function handleMultipleFiles(fileList) {
 
     if (["PNG", "JPG", "JPEG"].includes(ext)) {
       const rawUrl = await readFileAsDataURL(file);
-      compressedImgUrl = await compressImageDataUrl(rawUrl, 720, 0.72);
+      compressedImgUrl = await compressImageDataUrl(rawUrl, 850, 0.78);
     } else if (ext === "SVG") {
       const rawUrl = await readFileAsDataURL(file);
       if (rawUrl.length < 250000) compressedImgUrl = rawUrl;
     } else if (ext === "PPTX" && typeof JSZip !== "undefined") {
       try {
-        showToast(`Mengekstrak slide & gambar dari "${file.name}"...`);
+        showToast(`Mengekstrak slide dari "${file.name}"...`);
         const parsed = await extractPptxDeep(file);
         slides = parsed.slides;
         extractedImages = parsed.images;
-        showToast(`Selesai! ${slides.length} slide & ${extractedImages.length} visual siap.`);
       } catch (err) { console.warn(err); }
     }
 
@@ -218,7 +218,7 @@ function readFileAsDataURL(file) {
   });
 }
 
-function compressImageDataUrl(dataUrl, maxDim = 680, quality = 0.7) {
+function compressImageDataUrl(dataUrl, maxDim = 800, quality = 0.75) {
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
@@ -309,9 +309,9 @@ async function extractPptxDeep(file) {
     slides.push({
       slideNum,
       title,
-      subtitle: `Bagian ${pageNumberBadge} • Presentasi OSPEK 2027`,
-      paragraphs: bodyParagraphs.length > 0 ? bodyParagraphs : (slideImages.length > 0 ? ["Tampilan visual desain logo / grafis presentasi."] : ["Slide pembuka bagian presentasi."]),
-      slideExplanation: `Slide #${slideNum}: Memaparkan "${title}" untuk evaluasi voting OSPEK 2027.`,
+      subtitle: `Slide #${pageNumberBadge} • Presentasi OSPEK 2027`,
+      paragraphs: bodyParagraphs.length > 0 ? bodyParagraphs : ["Slide gambar presentasi OSPEK 2027."],
+      slideExplanation: `Slide #${slideNum}: ${title}`,
       images: slideImages
     });
   }
@@ -320,16 +320,16 @@ async function extractPptxDeep(file) {
 
 function renderDroppedFilesList() {
   const badge = document.getElementById("file-count-badge");
-  if (badge) badge.textContent = `${pendingFiles.length} file dipilih`;
+  if (badge) badge.textContent = `${pendingFiles.length} gambar/file dipilih`;
   const container = document.getElementById("dropped-files-list");
   if (!container) return;
   container.innerHTML = pendingFiles.map((f, idx) => `
-    <div class="flex items-center justify-between gap-3 bg-slate-50 border border-slate-200 p-3 rounded-xl">
+    <div class="flex items-center justify-between gap-3 bg-slate-50 border border-slate-200 p-2.5 rounded-xl">
       <div class="flex items-center gap-3 min-w-0">
-        <span class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#0B2545] text-white shrink-0">${f.fileType}</span>
+        ${f.fileDataUrl ? `<img src="${f.fileDataUrl}" class="w-12 h-9 object-cover rounded border border-slate-200 shrink-0" />` : `<span class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#0B2545] text-white shrink-0">${f.fileType}</span>`}
         <div class="min-w-0">
-          <p class="text-xs font-bold text-slate-800 truncate">${f.fileName} ${f.slides?.length ? `<span class="ml-2 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold text-[10px]">✓ ${f.slides.length} Slide</span>` : ""}</p>
-          <p class="text-[11px] text-slate-500">Ukuran Asli: ${f.fileSize}</p>
+          <p class="text-xs font-bold text-slate-800 truncate">Slide #${idx + 1} — ${f.fileName}</p>
+          <p class="text-[11px] text-slate-500">Ukuran: ${f.fileSize}</p>
         </div>
       </div>
       <button type="button" onclick="removePendingFile(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold hover:bg-rose-100 shrink-0">Hapus</button>
@@ -349,43 +349,55 @@ async function shrinkProposalIfTooBig(propObj) {
   let sizeBytes = new Blob([JSON.stringify(propObj)]).size;
   if (sizeBytes <= 850000) return propObj;
 
-  for (const f of propObj.files) {
-    if (f.fileDataUrl && f.fileDataUrl.startsWith("data:image")) {
-      f.fileDataUrl = await compressImageDataUrl(f.fileDataUrl, 480, 0.55);
-    }
-    if (f.slides) {
-      for (const s of f.slides) {
-        if (s.images && s.images.length > 0) {
-          const resized = [];
-          for (const imgUrl of s.images) {
-            resized.push(await compressImageDataUrl(imgUrl, 480, 0.55));
+  for (const dim of [600, 480, 380]) {
+    for (const f of propObj.files) {
+      if (f.fileDataUrl && f.fileDataUrl.startsWith("data:image")) {
+        f.fileDataUrl = await compressImageDataUrl(f.fileDataUrl, dim, 0.62);
+      }
+      if (f.slides) {
+        for (const s of f.slides) {
+          if (s.images && s.images.length > 0) {
+            const resized = [];
+            for (const imgUrl of s.images) {
+              resized.push(await compressImageDataUrl(imgUrl, dim, 0.62));
+            }
+            s.images = resized;
           }
-          s.images = resized;
         }
       }
     }
+    sizeBytes = new Blob([JSON.stringify(propObj)]).size;
+    if (sizeBytes <= 880000) break;
   }
   return propObj;
 }
 
 window.submitProposal = async function(e) {
   e.preventDefault();
-  if (pendingFiles.length === 0) { showToast("Silakan lampirkan minimal 1 file (PPTX / Gambar Logo) terlebih dahulu!"); return; }
+  if (pendingFiles.length === 0) { showToast("Silakan unggah minimal 1 gambar slide terlebih dahulu!"); return; }
   const submitBtn = document.getElementById("submit-btn");
-  if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Mengoptimalkan & Menyinkronkan..."; }
+  if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Mengoptimalkan & Mempublikasikan..."; }
 
   const ownerCampus = document.getElementById("prop-campus").value;
+  const category = document.getElementById("prop-category").value;
+  const rawName = (document.getElementById("prop-name")?.value || "").trim();
+  const autoName = rawName || `${category} — ${ownerCampus}`;
+  const rawTagline = (document.getElementById("prop-tagline")?.value || "").trim();
+  const rawAuthor = (document.getElementById("prop-author")?.value || "").trim();
+  const rawLogoMeaning = (document.getElementById("prop-logo-meaning")?.value || "").trim();
+  const rawDesc = (document.getElementById("prop-desc")?.value || "").trim();
+
   const id = "prop-" + Date.now() + "-" + Math.floor(Math.random() * 1000);
   let newProp = {
     id, orderTs: Date.now(),
-    name: document.getElementById("prop-name").value.trim(),
-    tagline: document.getElementById("prop-tagline").value.trim(),
-    category: document.getElementById("prop-category").value,
-    author: document.getElementById("prop-author").value.trim(),
-    studentClass: ownerCampus, // Menyimpan kampus pemilik ajuan
+    name: autoName,
+    tagline: rawTagline || `Usulan ${category} dari ${ownerCampus}`,
+    category,
+    author: rawAuthor || `Delegasi ${ownerCampus}`,
+    studentClass: ownerCampus,
     ownerCampus: ownerCampus,
-    logoMeaning: document.getElementById("prop-logo-meaning").value.trim(),
-    description: document.getElementById("prop-desc").value.trim(),
+    logoMeaning: rawLogoMeaning,
+    description: rawDesc || `Materi slide ${category} yang diajukan oleh ${ownerCampus}. Klik gambar untuk memperbesar.`,
     files: [...pendingFiles],
     votes: 0, voterLog: [], visible: true,
     createdAt: new Date().toISOString().split("T")[0]
@@ -396,7 +408,7 @@ window.submitProposal = async function(e) {
     const finalBytes = new Blob([JSON.stringify(newProp)]).size;
 
     if (finalBytes > 1000000) {
-      alert("Ukuran gambar di dalam PPTX terlalu besar (" + (finalBytes / 1024).toFixed(0) + " KB). Kurangi beberapa foto dekorasi di dalam PPTX atau unggah versi PDF + PNG logo.");
+      alert("Total ukuran gambar terlalu besar (" + (finalBytes / 1024).toFixed(0) + " KB) melewati batas 1 MB database. Bagi menjadi 2 unggahan atau kurangi jumlah gambar per unggahan.");
       return;
     }
 
@@ -410,30 +422,64 @@ window.submitProposal = async function(e) {
     document.getElementById("drop-form").reset();
     pendingFiles = [];
     renderDroppedFilesList();
-    showToast(`Ajuan "${newProp.name}" (${ownerCampus}) berhasil dipublikasikan!`);
+    showToast(`Berhasil! "${newProp.name}" sudah tampil di galeri.`);
     renderAdmin();
   } catch (err) {
     alert("Gagal mengunggah ke Firebase: " + err.message);
   } finally {
-    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "+ Publikasikan Ajuan ke Galeri Voting"; }
+    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "+ Publikasikan Slide ke Galeri Voting"; }
   }
 };
 
-function getCardBanner(item) {
+function getUnifiedSlides(item) {
   const files = item.files || [];
-  const imgFile = files.find(f => ["PNG", "JPG", "JPEG", "SVG"].includes(f.fileType) && f.fileDataUrl);
-  const pptxWithImg = files.find(f => (f.extractedImages?.length > 0) || (f.slides && f.slides.some(s => s.images?.length > 0)));
-  const firstSlideImg = pptxWithImg?.extractedImages?.[0] || pptxWithImg?.slides?.find(s => s.images?.length > 0)?.images?.[0];
-  const totalSlides = files.reduce((acc, f) => acc + (f.slides ? f.slides.length : 0), 0);
+  const unified = [];
+  let counter = 1;
 
-  if (imgFile) {
-    return `<div class="w-full h-full relative bg-white flex items-center justify-center p-4 group"><img src="${imgFile.fileDataUrl}" class="max-h-full max-w-full object-contain transition group-hover:scale-105" /><span class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-[#0B2545]/85 text-white">Klik Detail (${totalSlides || files.length})</span></div>`;
+  for (const f of files) {
+    if (f.slides && f.slides.length > 0) {
+      for (const s of f.slides) {
+        unified.push({ ...s, slideNum: counter++, sourceFile: f.fileName });
+      }
+    } else if (["PNG", "JPG", "JPEG", "SVG"].includes(f.fileType) && f.fileDataUrl) {
+      unified.push({
+        slideNum: counter++,
+        title: f.fileName.replace(/\.[^/.]+$/, ""),
+        subtitle: `${item.category} • ${item.ownerCampus || item.studentClass}`,
+        paragraphs: [],
+        slideExplanation: `Slide #${counter - 1} (${f.fileName})`,
+        images: [f.fileDataUrl],
+        sourceFile: f.fileName,
+        isFullSlideImage: true
+      });
+    }
   }
-  if (pptxWithImg && firstSlideImg) {
-    return `<div class="w-full h-full relative bg-slate-900 flex items-center justify-center overflow-hidden group"><img src="${firstSlideImg}" class="w-full h-full object-contain opacity-95 transition group-hover:scale-105" /><span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-amber-500 text-white shadow">PPTX • ${totalSlides} SLIDE</span><span class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-black/75 text-cyan-200">Klik untuk Next Slide →</span></div>`;
+  return unified;
+}
+
+function getCardBanner(item) {
+  const unifiedSlides = getUnifiedSlides(item);
+  const firstSlideWithImg = unifiedSlides.find(s => s.images && s.images.length > 0);
+  const totalCount = unifiedSlides.length || (item.files || []).length;
+
+  if (firstSlideWithImg) {
+    const badgeLabel = totalCount > 1 ? `${totalCount} SLIDE GAMBAR` : `SLIDE GAMBAR`;
+    const actionLabel = totalCount > 1 ? `Klik Geser ${totalCount} Slide →` : `Klik Perbesar Slide →`;
+    return `
+      <div class="w-full h-full relative bg-slate-900 flex items-center justify-center overflow-hidden group">
+        <img src="${firstSlideWithImg.images[0]}" class="w-full h-full object-contain transition group-hover:scale-105" />
+        <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-[#0B2545]/90 text-[#FDE047] border border-white/20 shadow">${badgeLabel}</span>
+        <span class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-black/80 text-cyan-200">${actionLabel}</span>
+      </div>`;
   }
-  const primaryFile = files[0] || { fileName: "Dokumen Ajuan", fileType: "PPTX", fileSize: "-" };
-  return `<div class="w-full h-full bg-gradient-to-br from-[#0B2545] via-[#133B6B] to-[#0097B2] p-5 flex flex-col justify-between text-white relative overflow-hidden group"><div class="flex items-center justify-between z-10"><span class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold tracking-wider bg-amber-500 text-white">${primaryFile.fileType} • ${totalSlides > 0 ? totalSlides + " SLIDE" : files.length + " FILE"}</span><span class="text-[11px] text-cyan-200 font-medium group-hover:underline">Klik Lihat Slide →</span></div><div class="my-auto text-center z-10"><p class="text-[10px] uppercase tracking-widest text-cyan-200 mb-1">OSPEK 2027 • ${item.ownerCampus || item.studentClass}</p><h4 class="text-xl font-extrabold tracking-wide text-[#FDE047] uppercase">${item.name}</h4><p class="text-xs text-white/90 italic mt-1 line-clamp-2">"${item.tagline}"</p></div><div class="text-[11px] text-cyan-100/90 truncate bg-black/20 px-3 py-1.5 rounded-lg z-10">📎 ${primaryFile.fileName}</div></div>`;
+
+  return `
+    <div class="w-full h-full bg-gradient-to-br from-[#0B2545] via-[#133B6B] to-[#0097B2] p-5 flex flex-col justify-between text-white relative overflow-hidden group">
+      <div class="my-auto text-center z-10">
+        <p class="text-[10px] uppercase tracking-widest text-cyan-200 mb-1">OSPEK 2027 • ${item.ownerCampus || item.studentClass}</p>
+        <h4 class="text-xl font-extrabold tracking-wide text-[#FDE047] uppercase">${item.name}</h4>
+      </div>
+    </div>`;
 }
 
 window.renderGallery = function() {
@@ -448,28 +494,30 @@ window.renderGallery = function() {
     const matchCat = activeCategory === "all" || item.category === activeCategory;
     const matchQ = (item.name || "").toLowerCase().includes(query) ||
       (item.tagline || "").toLowerCase().includes(query) ||
-      (item.author || "").toLowerCase().includes(query) ||
       (item.ownerCampus || item.studentClass || "").toLowerCase().includes(query);
     return matchVis && matchCat && matchQ;
   });
 
   if (list.length === 0) {
-    grid.innerHTML = `<div class="col-span-full text-center py-12 bg-white rounded-2xl border border-slate-200 text-slate-500 text-sm">Belum ada ajuan pada sesi kategori ini. Panitia dapat mengunggahnya melalui panel <strong>Admin &amp; Upload</strong>.</div>`;
+    grid.innerHTML = `<div class="col-span-full text-center py-12 bg-white rounded-2xl border border-slate-200 text-slate-500 text-sm">Belum ada slide ajuan pada kategori ini.</div>`;
     return;
   }
 
   grid.innerHTML = list.map(item => {
     const votes = item.votes || 0;
     const owner = item.ownerCampus || item.studentClass || "";
+    const isFullDeck = item.category === "Keseluruhan Slide";
     const catTotalVotes = allProposals.filter(p => p.category === item.category).reduce((s, p) => s + (p.votes || 0), 0);
     const pct = catTotalVotes > 0 ? Math.round((votes / catTotalVotes) * 100) : 0;
-    const totalSlides = (item.files || []).reduce((acc, f) => acc + (f.slides ? f.slides.length : 0), 0);
+    const totalSlides = getUnifiedSlides(item).length;
 
     const isOwnCampus = selectedCampus && owner.toLowerCase() === selectedCampus.toLowerCase();
     const alreadyVoted = hasCampusVotedProposal(selectedCampus, item);
 
     let voteBtnHtml = `<button type="button" onclick="voteProposal('${item.id}')" class="px-4 py-2 rounded-xl bg-[#0B2545] hover:bg-[#0097B2] text-white text-xs font-bold transition shadow-sm">Vote Ajuan</button>`;
-    if (isOwnCampus) {
+    if (isFullDeck) {
+      voteBtnHtml = `<button type="button" onclick="openDetail('${item.id}', 'presentation')" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition">Buka Semua Slide</button>`;
+    } else if (isOwnCampus) {
       voteBtnHtml = `<button type="button" disabled title="Tidak dapat memilih ajuan kampus sendiri" class="px-3.5 py-2 rounded-xl bg-slate-200 text-slate-500 text-xs font-bold cursor-not-allowed">Karya Sendiri</button>`;
     } else if (alreadyVoted) {
       voteBtnHtml = `<button type="button" disabled class="px-3.5 py-2 rounded-xl bg-emerald-100 text-emerald-700 text-xs font-bold cursor-default">✓ Sudah Divote</button>`;
@@ -478,28 +526,31 @@ window.renderGallery = function() {
     return `
       <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-md hover:border-[#0097B2]/50 transition flex flex-col justify-between">
         <div>
-          <div class="h-48 bg-slate-100 border-b border-slate-200 relative cursor-pointer" onclick="openDetail('${item.id}', 'presentation')">${getCardBanner(item)}</div>
-          <div class="p-5">
+          <div class="h-52 bg-slate-900 border-b border-slate-200 relative cursor-pointer" onclick="openDetail('${item.id}', 'presentation')">${getCardBanner(item)}</div>
+          <div class="p-4">
             <div class="flex items-center justify-between gap-2 mb-2">
-              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-cyan-50 text-[#0097B2] border border-cyan-200">${item.category}</span>
-              <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-700">${owner}</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${isFullDeck ? "bg-amber-50 text-amber-700 border-amber-200" : "bg-cyan-50 text-[#0097B2] border-cyan-200"} border">${item.category}</span>
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-100 text-slate-800">${owner}</span>
             </div>
-            <h3 class="text-lg font-extrabold text-[#0B2545] cursor-pointer hover:text-[#0097B2]" onclick="openDetail('${item.id}', 'presentation')">${item.name}</h3>
-            <p class="text-xs font-medium text-slate-600 italic mt-0.5">"${item.tagline}"</p>
-            <p class="text-xs text-slate-500 mt-2.5 line-clamp-2">${item.description}</p>
-            <div class="mt-4 pt-3 border-t border-slate-100">
-              <div class="flex items-center justify-between text-[11px] mb-1">
-                <span class="text-slate-500 font-medium">Dukungan Sesi (${pct}%)</span>
-                <span class="text-[#0097B2] font-bold">${totalSlides > 0 ? totalSlides + " Slide PPT" : (item.files || []).length + " Berkas"}</span>
+            <h3 class="text-base font-extrabold text-[#0B2545] cursor-pointer hover:text-[#0097B2]" onclick="openDetail('${item.id}', 'presentation')">${item.name}</h3>
+            ${!isFullDeck ? `
+              <div class="mt-3 pt-2.5 border-t border-slate-100">
+                <div class="flex items-center justify-between text-[11px] mb-1">
+                  <span class="text-slate-500 font-medium">Dukungan Sesi (${pct}%)</span>
+                  <span class="text-[#0097B2] font-bold">${totalSlides} Slide</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-[#0B2545] to-[#0097B2]" style="width: ${pct}%"></div></div>
               </div>
-              <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-[#0B2545] to-[#0097B2]" style="width: ${pct}%"></div></div>
-            </div>
+            ` : `<p class="text-xs text-slate-500 mt-1.5">Presentasi lengkap (${totalSlides} slide) sebagai bahan pertimbangan sidang.</p>`}
           </div>
         </div>
-        <div class="px-5 pb-5 flex items-center justify-between gap-2">
-          <div><span class="text-2xl font-extrabold text-[#0097B2]">${votes}</span><span class="text-xs text-slate-500 font-medium"> suara</span></div>
+        <div class="px-4 pb-4 flex items-center justify-between gap-2">
+          ${!isFullDeck
+            ? `<div><span class="text-2xl font-extrabold text-[#0097B2]">${votes}</span><span class="text-xs text-slate-500 font-medium"> suara</span></div>`
+            : `<span class="text-xs font-bold text-amber-600">Materi Presentasi</span>`
+          }
           <div class="flex items-center gap-2">
-            <button type="button" onclick="openDetail('${item.id}', 'presentation')" class="px-3.5 py-2 rounded-xl border border-cyan-200 bg-cyan-50/70 hover:bg-cyan-100 text-xs font-bold text-[#0B2545] transition">Detail</button>
+            <button type="button" onclick="openDetail('${item.id}', 'presentation')" class="px-3.5 py-2 rounded-xl border border-cyan-200 bg-cyan-50/70 hover:bg-cyan-100 text-xs font-bold text-[#0B2545] transition">Perbesar</button>
             ${voteBtnHtml}
           </div>
         </div>
@@ -514,7 +565,8 @@ window.openDetail = function(id, defaultTab = "presentation") {
   currentSlideIndex = 0;
   const files = item.files || [];
   const owner = item.ownerCampus || item.studentClass || "";
-  const totalSlides = files.reduce((acc, f) => acc + (f.slides ? f.slides.length : 0), 0);
+  const isFullDeck = item.category === "Keseluruhan Slide";
+  const totalSlides = getUnifiedSlides(item).length;
   const selectedCampus = document.getElementById("voter-campus")?.value || "";
   const isOwnCampus = selectedCampus && owner.toLowerCase() === selectedCampus.toLowerCase();
   const alreadyVoted = hasCampusVotedProposal(selectedCampus, item);
@@ -526,7 +578,9 @@ window.openDetail = function(id, defaultTab = "presentation") {
   document.getElementById("mtab-votes-count").textContent = item.votes || 0;
 
   let modalVoteAction = `<button type="button" onclick="voteFromModal('${item.id}')" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#0B2545] to-[#0097B2] text-white text-xs font-bold shadow-md hover:opacity-95 transition">✓ Vote Ajuan Ini</button>`;
-  if (isOwnCampus) {
+  if (isFullDeck) {
+    modalVoteAction = `<span class="px-4 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">Mode Presentasi Keseluruhan Slide (Voting dilakukan pada sesi 1, 2, dan 3)</span>`;
+  } else if (isOwnCampus) {
     modalVoteAction = `<span class="px-4 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">Tidak dapat memilih karya kampus sendiri (${owner})</span>`;
   } else if (alreadyVoted) {
     modalVoteAction = `<span class="px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">✓ ${selectedCampus} sudah memilih ajuan ini</span>`;
@@ -534,8 +588,8 @@ window.openDetail = function(id, defaultTab = "presentation") {
 
   document.getElementById("modal-footer").innerHTML = `
     <div class="flex items-center gap-3">
-      <div class="px-3.5 py-1.5 rounded-xl bg-cyan-50 border border-cyan-200"><span class="text-lg font-extrabold text-[#0097B2]">${item.votes || 0}</span><span class="text-xs font-semibold text-slate-600 ml-1">Total Suara</span></div>
-      ${(!isOwnCampus && !alreadyVoted) ? `<input type="text" id="modal-vote-note" placeholder="Catatan alasan kampus memilih (opsional)..." class="hidden sm:block bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs w-64 focus:outline-none focus:border-[#0097B2]" />` : ""}
+      ${!isFullDeck ? `<div class="px-3.5 py-1.5 rounded-xl bg-cyan-50 border border-cyan-200"><span class="text-lg font-extrabold text-[#0097B2]">${item.votes || 0}</span><span class="text-xs font-semibold text-slate-600 ml-1">Total Suara</span></div>` : ""}
+      ${(!isFullDeck && !isOwnCampus && !alreadyVoted) ? `<input type="text" id="modal-vote-note" placeholder="Catatan alasan kampus memilih (opsional)..." class="hidden sm:block bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs w-64 focus:outline-none focus:border-[#0097B2]" />` : ""}
     </div>
     <div class="flex items-center gap-2">
       <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100">Tutup</button>
@@ -554,113 +608,63 @@ window.switchModalTab = function(tabName) {
   if (!item) return;
   const body = document.getElementById("modal-body");
   const files = item.files || [];
-  const owner = item.ownerCampus || item.studentClass || "";
 
   if (tabName === "presentation") {
-    const allSlides = files.flatMap(f => (f.slides || []).map(s => ({ ...s, sourceFile: f.fileName })));
-    const logoImages = files.flatMap(f => [
-      ...(["PNG", "JPG", "JPEG", "SVG"].includes(f.fileType) && f.fileDataUrl ? [{ url: f.fileDataUrl, label: f.fileName }] : []),
-      ...(f.slides || []).flatMap(s => (s.images || []).map((url, idx) => ({ url, label: `Slide #${s.slideNum} — ${s.title}` })))
-    ]);
-
-    let slideDeckHtml = "";
+    const allSlides = getUnifiedSlides(item);
     if (allSlides.length > 0) {
       const safeIdx = Math.min(currentSlideIndex, allSlides.length - 1);
       const slide = allSlides[safeIdx];
       const slideImgs = slide.images?.length > 0 ? slide.images : [];
-      const slideParas = slide.paragraphs?.length > 0 ? slide.paragraphs : [];
 
       const thumbnailsHtml = allSlides.map((s, idx) => `
-        <button type="button" onclick="goToSlide(${idx})" class="px-3 py-1.5 rounded-lg text-xs font-bold border transition shrink-0 flex items-center gap-1 ${idx === safeIdx ? "bg-[#0097B2] text-white border-[#0097B2] shadow-sm" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"}">
-          <span>Slide ${s.slideNum}</span>${s.images?.length ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>' : ""}
+        <button type="button" onclick="goToSlide(${idx})" class="px-3 py-1.5 rounded-lg text-xs font-bold border transition shrink-0 ${idx === safeIdx ? "bg-[#0097B2] text-white border-[#0097B2] shadow-sm" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"}">
+          Slide ${s.slideNum}
         </button>`).join("");
 
-      let slideVisualPanel = "";
-      if (slideImgs.length === 1) {
-        slideVisualPanel = `<div class="lg:col-span-6 flex flex-col items-center"><div onclick="openZoom('${slideImgs[0]}', 'Slide #${slide.slideNum} — ${slide.title}')" class="bg-white p-3 rounded-2xl shadow-xl cursor-zoom-in group w-full flex flex-col items-center"><img src="${slideImgs[0]}" class="max-h-64 w-auto object-contain rounded-xl" /><span class="text-[11px] font-bold text-slate-500 mt-2 group-hover:text-[#0097B2]">🔍 Klik visual slide untuk perbesar penuh</span></div></div>`;
-      } else if (slideImgs.length > 1) {
-        slideVisualPanel = `<div class="lg:col-span-7 grid grid-cols-2 gap-2.5">${slideImgs.map((imgUrl, idx) => `<div onclick="openZoom('${imgUrl}', 'Slide #${slide.slideNum} (Visual ${idx + 1}) — ${slide.title}')" class="bg-white p-2 rounded-xl shadow-md cursor-zoom-in group flex flex-col items-center justify-center"><img src="${imgUrl}" class="max-h-36 w-auto object-contain rounded-lg" /><span class="text-[10px] font-bold text-slate-500 mt-1 group-hover:text-[#0097B2]">🔍 Zoom #${idx + 1}</span></div>`).join("")}</div>`;
-      }
+      const mainSlideDisplay = slide.isFullSlideImage && slideImgs.length > 0
+        ? `<div class="bg-slate-900 p-4 sm:p-6 flex flex-col items-center justify-center min-h-[340px]">
+             <div onclick="openZoom('${slideImgs[0]}', 'Slide #${slide.slideNum} — ${item.name}')" class="cursor-zoom-in group flex flex-col items-center">
+               <img src="${slideImgs[0]}" class="max-h-[58vh] w-auto object-contain rounded-xl shadow-2xl border border-white/10" />
+               <span class="text-xs font-bold text-cyan-200 mt-3 group-hover:underline">🔍 Klik gambar slide untuk memperbesar layar penuh</span>
+             </div>
+           </div>`
+        : `<div class="bg-gradient-to-br from-[#0B2545] via-[#133B6B] to-[#0097B2] text-white p-6 sm:p-8 min-h-[280px] grid grid-cols-1 ${slideImgs.length > 0 ? "lg:grid-cols-12" : ""} gap-6 items-center">
+             <div class="${slideImgs.length > 0 ? "lg:col-span-6" : ""} space-y-3">
+               <h4 class="text-xl sm:text-2xl font-extrabold text-[#FDE047] leading-snug">${slide.title}</h4>
+               <div class="space-y-2 text-xs sm:text-sm text-white/95 leading-relaxed">${(slide.paragraphs || []).map(p => `<p>${p}</p>`).join("")}</div>
+             </div>
+             ${slideImgs.length > 0 ? `<div class="lg:col-span-6 flex flex-col items-center"><div onclick="openZoom('${slideImgs[0]}', 'Slide #${slide.slideNum}')" class="bg-white p-3 rounded-2xl shadow-xl cursor-zoom-in"><img src="${slideImgs[0]}" class="max-h-64 w-auto object-contain rounded-xl" /></div></div>` : ""}
+           </div>`;
 
-      slideDeckHtml = `
+      body.innerHTML = `
         <div class="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-sm">
           <div class="bg-slate-100 px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-[10px] font-extrabold">PPTX SLIDE</span>
-              <span class="text-xs font-bold text-slate-700 truncate">Slide ${safeIdx + 1} dari ${allSlides.length} — <span class="text-slate-500 font-normal">${slide.sourceFile}</span></span>
-            </div>
             <div class="flex items-center gap-2">
-              <button type="button" onclick="changeSlide(-1, ${allSlides.length})" class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-sm">← Slide Sebelumnya</button>
-              <button type="button" onclick="changeSlide(1, ${allSlides.length})" class="px-3.5 py-1.5 rounded-xl bg-[#0B2545] text-white text-xs font-bold hover:bg-[#0097B2] shadow-sm">Next Slide →</button>
+              <span class="px-2.5 py-1 rounded-lg bg-[#0B2545] text-[#FDE047] text-[10px] font-extrabold">SLIDE ${safeIdx + 1} / ${allSlides.length}</span>
+              <span class="text-xs font-bold text-slate-700">${slide.title}</span>
             </div>
+            ${allSlides.length > 1 ? `
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="changeSlide(-1, ${allSlides.length})" class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-sm">← Sebelumnya</button>
+                <button type="button" onclick="changeSlide(1, ${allSlides.length})" class="px-3.5 py-1.5 rounded-xl bg-[#0B2545] text-white text-xs font-bold hover:bg-[#0097B2] shadow-sm">Slide Berikutnya →</button>
+              </div>
+            ` : ""}
           </div>
-          <div class="bg-gradient-to-br from-[#0B2545] via-[#133B6B] to-[#0097B2] text-white p-6 sm:p-8 min-h-[270px] grid grid-cols-1 ${slideImgs.length > 0 ? "lg:grid-cols-12" : ""} gap-6 items-center">
-            <div class="${slideImgs.length === 1 ? "lg:col-span-6" : slideImgs.length > 1 ? "lg:col-span-5" : ""} space-y-3">
-              <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/10 text-[10px] font-bold uppercase tracking-widest text-cyan-200"><span>Slide #${slide.slideNum} • ${slide.subtitle || "OSPEK 2027 UNIDA Gontor"}</span></div>
-              <h4 class="text-xl sm:text-2xl font-extrabold text-[#FDE047] leading-snug">${slide.title}</h4>
-              <div class="space-y-2 text-xs sm:text-sm text-white/95 leading-relaxed">${slideParas.map(p => `<p>${p}</p>`).join("")}</div>
+          ${mainSlideDisplay}
+          ${allSlides.length > 1 ? `
+            <div class="bg-cyan-50/60 px-5 py-3 border-t border-slate-200 flex items-center gap-1.5 overflow-x-auto">
+              ${thumbnailsHtml}
             </div>
-            ${slideVisualPanel}
-          </div>
-          <div class="bg-cyan-50/60 px-5 py-3.5 border-t border-slate-200 space-y-2.5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <p class="text-xs text-slate-700"><strong class="text-[#0B2545]">Keterangan Slide #${slide.slideNum}:</strong> ${slide.slideExplanation || slide.title}</p>
-              <span class="text-[10px] text-slate-500">Titik kuning (●) menandakan slide berisi visual/logo</span>
-            </div>
-            <div class="flex items-center gap-1.5 overflow-x-auto pb-1">${thumbnailsHtml}</div>
-          </div>
+          ` : ""}
         </div>`;
     } else {
-      slideDeckHtml = `<div class="p-5 rounded-2xl bg-gradient-to-r from-[#0B2545] to-[#0097B2] text-white"><p class="text-[11px] uppercase tracking-widest text-cyan-200 font-bold">${item.category} • ${owner}</p><h4 class="text-2xl font-extrabold text-[#FDE047] mt-1">${item.name}</h4><p class="text-sm italic text-white/90 mt-1">"${item.tagline}"</p></div>`;
+      body.innerHTML = `<p class="text-sm text-slate-500">Tidak ada gambar slide terlampir.</p>`;
     }
-
-    const detailedDescriptionHtml = `
-      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-4">
-          <div>
-            <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#0097B2]">Penjelasan Detail &amp; Filosofi Karya</span>
-            <h4 class="text-lg font-extrabold text-[#0B2545]">"${item.name}"</h4>
-          </div>
-          <div class="text-xs text-slate-500 bg-white px-3.5 py-2 rounded-xl border border-slate-200">Pengusul: <strong class="text-slate-800">${item.author}</strong> (${owner})</div>
-        </div>
-        <div class="p-4 rounded-xl bg-white border-l-4 border-[#0097B2] shadow-sm">
-          <span class="text-[11px] font-bold uppercase text-slate-400 block">Tagline / Sub-Judul</span>
-          <p class="text-base font-extrabold text-[#0B2545] italic mt-0.5">"${item.tagline}"</p>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-1.5">
-            <div class="flex items-center gap-2 text-[#0B2545] font-extrabold text-xs uppercase tracking-wider"><span class="w-6 h-6 rounded-lg bg-cyan-50 text-[#0097B2] flex items-center justify-center">✦</span><span>Filosofi Visual / Branding</span></div>
-            <p class="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">${item.logoMeaning || item.description}</p>
-          </div>
-          <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-1.5">
-            <div class="flex items-center gap-2 text-[#0B2545] font-extrabold text-xs uppercase tracking-wider"><span class="w-6 h-6 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">✦</span><span>Makna Nama &amp; Penjelasan</span></div>
-            <p class="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">${item.description}</p>
-          </div>
-        </div>
-        ${logoImages.length > 0 ? `
-          <div>
-            <h5 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2.5">Seluruh Visual &amp; Aset Konten (${logoImages.length} Gambar — Klik untuk Zoom)</h5>
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-              ${logoImages.map(img => `<div onclick="openZoom('${img.url}', '${img.label}')" class="bg-white border border-slate-200 hover:border-[#0097B2] rounded-xl overflow-hidden cursor-zoom-in group transition shadow-sm"><div class="h-32 flex items-center justify-center p-2.5 bg-slate-50/50"><img src="${img.url}" class="max-h-full max-w-full object-contain group-hover:scale-105 transition" /></div><div class="px-2.5 py-1.5 bg-white border-t border-slate-100 text-[10px] font-semibold text-slate-600 truncate">${img.label}</div></div>`).join("")}
-            </div>
-          </div>` : ""}
-      </div>`;
-
-    body.innerHTML = slideDeckHtml + detailedDescriptionHtml;
   } else if (tabName === "files") {
-    body.innerHTML = `<div><h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">Daftar Berkas (${files.length} File)</h4><div class="space-y-2.5">${files.map(f => `<div class="flex items-center justify-between p-4 rounded-2xl bg-slate-50 border border-slate-200"><div class="flex items-center gap-3 min-w-0"><span class="px-2.5 py-1 rounded-lg bg-[#0B2545] text-white text-xs font-extrabold">${f.fileType}</span><div class="min-w-0"><p class="text-xs sm:text-sm font-bold text-slate-800 truncate">${f.fileName}</p><p class="text-[11px] text-slate-500">Ukuran: ${f.fileSize} ${f.slides?.length ? `• ${f.slides.length} Slide Presentasi` : ""}</p></div></div>${f.fileDataUrl ? `<a href="${f.fileDataUrl}" download="${f.fileName}" class="px-4 py-2 rounded-xl bg-[#0097B2] text-white text-xs font-bold hover:opacity-90 shrink-0">Unduh Visual</a>` : `<span class="text-[11px] text-slate-400 italic shrink-0">Tersinkron di Cloud</span>`}</div>`).join("")}</div></div>`;
+    body.innerHTML = `<div class="space-y-2.5">${files.map(f => `<div class="flex items-center justify-between p-4 rounded-2xl bg-slate-50 border border-slate-200"><div class="flex items-center gap-3 min-w-0"><span class="px-2.5 py-1 rounded-lg bg-[#0B2545] text-white text-xs font-extrabold">${f.fileType}</span><div class="min-w-0"><p class="text-xs sm:text-sm font-bold text-slate-800 truncate">${f.fileName}</p><p class="text-[11px] text-slate-500">Ukuran: ${f.fileSize}</p></div></div>${f.fileDataUrl ? `<a href="${f.fileDataUrl}" download="${f.fileName}" class="px-4 py-2 rounded-xl bg-[#0097B2] text-white text-xs font-bold hover:opacity-90 shrink-0">Unduh Gambar</a>` : `<span class="text-[11px] text-slate-400 italic">Tersinkron di Cloud</span>`}</div>`).join("")}</div>`;
   } else if (tabName === "voters") {
-    const allProposals = getProposals();
-    const catTotal = allProposals.filter(p => p.category === item.category).reduce((s, p) => s + (p.votes || 0), 0);
-    const votes = item.votes || 0;
-    const pct = catTotal > 0 ? Math.round((votes / catTotal) * 100) : 0;
     const logs = [...(item.voterLog || [])].reverse();
     body.innerHTML = `
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div class="p-4 rounded-2xl bg-cyan-50/70 border border-cyan-200"><span class="text-xs text-slate-500 font-semibold block">Perolehan Suara Ajuan</span><strong class="text-2xl font-extrabold text-[#0097B2]">${votes} Kampus</strong></div>
-        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200"><span class="text-xs text-slate-500 font-semibold block">Persentase Sesi Ini</span><strong class="text-2xl font-extrabold text-[#0B2545]">${pct}%</strong></div>
-        <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200"><span class="text-xs text-slate-500 font-semibold block">Total Suara Sesi (${item.category})</span><strong class="text-2xl font-extrabold text-amber-700">${catTotal} Suara</strong></div>
-      </div>
       <div>
         <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">Daftar Kampus Pemilih (${logs.length} Kampus)</h4>
         ${logs.length === 0 ? `<p class="text-xs text-slate-500 bg-slate-50 p-4 rounded-2xl border border-slate-200">Belum ada kampus yang memilih ajuan ini.</p>` : `<div class="space-y-2 max-h-64 overflow-y-auto pr-1">${logs.map((log, i) => `<div class="p-3 rounded-xl bg-white border border-slate-200 flex items-start justify-between gap-3"><div><p class="text-xs font-bold text-[#0B2545]">#${logs.length - i} • ${log.voterId}</p>${log.note ? `<p class="text-xs text-slate-600 italic mt-0.5">"${log.note}"</p>` : ""}</div><span class="text-[10px] text-slate-400 shrink-0">${log.time}</span></div>`).join("")}</div>`}
@@ -691,21 +695,19 @@ window.voteProposal = async function(id, note = "") {
 
   const target = proposalsCache.find(p => p.id === id);
   if (!target) return false;
+  if (target.category === "Keseluruhan Slide") return false;
 
-  // 1. Cek larangan memilih karya kampus sendiri
   const owner = target.ownerCampus || target.studentClass || "";
   if (owner.toLowerCase() === voterCampus.toLowerCase()) {
     showToast(`Ditolak! ${voterCampus} tidak diperbolehkan memilih ajuan milik sendiri.`);
     return false;
   }
 
-  // 2. Cek apakah kampus ini sudah pernah vote ajuan yang sama
   if (hasCampusVotedProposal(voterCampus, target)) {
     showToast(`${voterCampus} sudah memilih ajuan "${target.name}"!`);
     return false;
   }
 
-  // 3. Cek batas maksimal 3 vote per kategori untuk kampus ini
   const usedInCategory = getCampusVotesUsedInCategory(voterCampus, target.category);
   if (usedInCategory >= MAX_VOTES_PER_CATEGORY) {
     showToast(`Kuota habis! ${voterCampus} sudah menggunakan ${MAX_VOTES_PER_CATEGORY} suara di sesi "${target.category}".`);
@@ -751,7 +753,7 @@ window.renderAdminChart = function() {
   if (!canvas || typeof Chart === "undefined") return;
 
   const filterCat = document.getElementById("chart-category-filter")?.value || "all";
-  let list = [...getProposals()];
+  let list = getProposals().filter(p => p.category !== "Keseluruhan Slide");
   if (filterCat !== "all") {
     list = list.filter(p => p.category === filterCat);
   }
@@ -765,9 +767,7 @@ window.renderAdminChart = function() {
     return "#D97706";
   });
 
-  if (votingChartInstance) {
-    votingChartInstance.destroy();
-  }
+  if (votingChartInstance) votingChartInstance.destroy();
 
   votingChartInstance = new Chart(canvas.getContext("2d"), {
     type: "bar",
@@ -796,13 +796,8 @@ window.renderAdminChart = function() {
         }
       },
       scales: {
-        y: {
-          beginAtZero: true,
-          ticks: { stepSize: 1, precision: 0 }
-        },
-        x: {
-          ticks: { font: { size: 11, weight: "bold" } }
-        }
+        y: { beginAtZero: true, ticks: { stepSize: 1, precision: 0 } },
+        x: { ticks: { font: { size: 11, weight: "bold" } } }
       }
     }
   });
@@ -812,11 +807,12 @@ window.renderAdmin = function() {
   const dash = document.getElementById("admin-dashboard");
   if (!dash || dash.classList.contains("hidden")) return;
   const list = [...getProposals()].sort((a, b) => (b.votes || 0) - (a.votes || 0));
-  const totalVotes = list.reduce((sum, i) => sum + (i.votes || 0), 0);
-  const leader = list[0] ? `${list[0].name} (${list[0].ownerCampus || list[0].studentClass})` : "-";
+  const votableList = list.filter(p => p.category !== "Keseluruhan Slide");
+  const totalVotes = votableList.reduce((sum, i) => sum + (i.votes || 0), 0);
+  const leader = votableList[0] ? `${votableList[0].name} (${votableList[0].ownerCampus || votableList[0].studentClass})` : "-";
 
   document.getElementById("admin-stats").innerHTML = `
-    <div class="bg-white border border-slate-200 p-5 rounded-2xl shadow-sm"><p class="text-xs font-bold text-slate-400 uppercase">Total Ajuan Terdaftar</p><p class="text-3xl font-extrabold text-[#0B2545] mt-1">${list.length}</p></div>
+    <div class="bg-white border border-slate-200 p-5 rounded-2xl shadow-sm"><p class="text-xs font-bold text-slate-400 uppercase">Total Item Diunggah</p><p class="text-3xl font-extrabold text-[#0B2545] mt-1">${list.length}</p></div>
     <div class="bg-white border border-slate-200 p-5 rounded-2xl shadow-sm"><p class="text-xs font-bold text-slate-400 uppercase">Total Suara Sah Masuk</p><p class="text-3xl font-extrabold text-[#0097B2] mt-1">${totalVotes}</p></div>
     <div class="bg-white border border-slate-200 p-5 rounded-2xl shadow-sm"><p class="text-xs font-bold text-slate-400 uppercase">Suara Tertinggi Sementara</p><p class="text-lg font-extrabold text-amber-600 mt-1 truncate">${leader}</p></div>`;
 
@@ -825,21 +821,21 @@ window.renderAdmin = function() {
   document.getElementById("admin-table-body").innerHTML = list.map((item, idx) => {
     const votes = item.votes || 0;
     const owner = item.ownerCampus || item.studentClass || "-";
-    const files = item.files || [];
+    const totalSlides = getUnifiedSlides(item).length;
+    const isFullDeck = item.category === "Keseluruhan Slide";
     return `
       <tr class="hover:bg-slate-50/80">
         <td class="px-4 py-3.5 font-extrabold text-[#0B2545]">#${idx + 1}</td>
         <td class="px-4 py-3.5">
-          <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-50 text-[#0097B2]">${item.category}</span>
+          <span class="px-2 py-0.5 rounded text-[10px] font-bold ${isFullDeck ? "bg-amber-50 text-amber-700" : "bg-cyan-50 text-[#0097B2]"}">${item.category}</span>
           <div class="font-bold text-slate-800 mt-0.5">${item.name}</div>
-          <div class="text-xs text-slate-500 italic">"${item.tagline}"</div>
         </td>
-        <td class="px-4 py-3.5 text-xs"><div class="font-bold text-slate-700">${owner}</div><div class="text-slate-400">${item.author}</div></td>
-        <td class="px-4 py-3.5 text-xs"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold">${files.length} Berkas</span></td>
-        <td class="px-4 py-3.5"><span class="font-extrabold text-lg text-[#0097B2]">${votes}</span> <span class="text-xs text-slate-500">suara</span></td>
+        <td class="px-4 py-3.5 text-xs"><div class="font-bold text-slate-700">${owner}</div></td>
+        <td class="px-4 py-3.5 text-xs"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold">${totalSlides} Slide</span></td>
+        <td class="px-4 py-3.5">${isFullDeck ? `<span class="text-xs text-slate-400 italic">Presentasi Utuh</span>` : `<span class="font-extrabold text-lg text-[#0097B2]">${votes}</span> <span class="text-xs text-slate-500">suara</span>`}</td>
         <td class="px-4 py-3.5 text-right space-x-2 text-xs font-bold">
-          <button type="button" onclick="openDetail('${item.id}', 'presentation')" class="text-[#0B2545] hover:underline">Detail</button>
-          <button type="button" onclick="openDetail('${item.id}', 'voters')" class="text-[#0097B2] hover:underline">Pemilih</button>
+          <button type="button" onclick="openDetail('${item.id}', 'presentation')" class="text-[#0B2545] hover:underline">Lihat Slide</button>
+          ${!isFullDeck ? `<button type="button" onclick="openDetail('${item.id}', 'voters')" class="text-[#0097B2] hover:underline">Pemilih</button>` : ""}
           <button type="button" onclick="toggleItemVisibility('${item.id}')" class="text-amber-600 hover:underline">${item.visible !== false ? "Sembunyikan" : "Tampilkan"}</button>
           <button type="button" onclick="deleteProposal('${item.id}')" class="text-rose-600 hover:underline">Hapus</button>
         </td>
@@ -875,14 +871,14 @@ window.resetAllVotes = async function() {
 };
 
 window.exportReport = function(format) {
-  const list = getProposals();
+  const list = getProposals().filter(p => p.category !== "Keseluruhan Slide");
   let dataStr = "", mime = "";
   if (format === "json") { dataStr = JSON.stringify(list, null, 2); mime = "application/json"; }
   else {
-    const rows = [["ID", "Sesi Kategori", "Judul Usulan", "Tagline", "Kampus Pengusul", "Penyusun", "Suara", "Daftar Kampus Pemilih"]];
+    const rows = [["ID", "Sesi Kategori", "Judul Usulan", "Kampus Pengusul", "Suara", "Daftar Kampus Pemilih"]];
     list.forEach(p => {
       const voters = (p.voterLog || []).map(v => v.voterId).join(" | ");
-      rows.push([p.id, `"${p.category}"`, `"${p.name}"`, `"${p.tagline}"`, `"${p.ownerCampus || p.studentClass}"`, `"${p.author}"`, p.votes || 0, `"${voters}"`]);
+      rows.push([p.id, `"${p.category}"`, `"${p.name}"`, `"${p.ownerCampus || p.studentClass}"`, p.votes || 0, `"${voters}"`]);
     });
     dataStr = rows.map(r => r.join(",")).join("\n");
     mime = "text/csv";
@@ -894,7 +890,6 @@ window.exportReport = function(format) {
   link.click();
 };
 
-document.addEventListener("DOMContentLoaded", () => { setupDropZone(); initFirebase(); });
 function startHeroBgSlider() {
   const track = document.getElementById("hero-bg-track");
   const dots = document.querySelectorAll(".hero-dot");
@@ -905,19 +900,18 @@ function startHeroBgSlider() {
 
   setInterval(() => {
     currentIndex = (currentIndex + 1) % totalSlides;
-    // Menggeser track secara horizontal mulus
     track.style.transform = `translateX(-${currentIndex * 100}%)`;
 
     dots.forEach((dot, idx) => {
       if (idx === currentIndex) {
-        dot.classList.remove("w-2", "bg-white/40");
+        dot.classList.remove("w-2", "bg-white/50");
         dot.classList.add("w-5", "bg-[#FDE047]");
       } else {
         dot.classList.remove("w-5", "bg-[#FDE047]");
-        dot.classList.add("w-2", "bg-white/40");
+        dot.classList.add("w-2", "bg-white/50");
       }
     });
-  }, 4500); // Berganti otomatis setiap 4.5 detik (ubah ke 3000 jika ingin 3 detik)
+  }, 4500);
 }
 
 document.addEventListener("DOMContentLoaded", () => {
