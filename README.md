@@ -5,6 +5,7 @@
 2. Tempelkan konfigurasi tersebut ke dalam file `public/js/firebase-config.js`.
 3. Jalankan lokal via Live Server atau deploy ke Firebase Hosting:
    ```bash
+   
    npm install -g firebase-tools
    firebase login
    firebase init hosting
