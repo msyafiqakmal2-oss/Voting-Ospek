@@ -11,4 +11,4 @@
    firebase init hosting
    firebase deploy
    ```
-4. PIN Admin Panitia: `unida2027`
+4. PIN Admin Panitia: `panitiaospek2027`
