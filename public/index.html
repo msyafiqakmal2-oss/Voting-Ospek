@@ -249,6 +249,12 @@
         <!-- TABEL REKAPITULASI -->
         <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
           <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="unlockCampusDevice()" class="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold hover:opacity-90">Buka Kunci Kampus HP Ini</button>
+              <button type="button" onclick="exportReport('csv')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:opacity-90">Ekspor CSV</button>
+              <button type="button" onclick="exportReport('json')" class="px-3 py-1.5 rounded-lg bg-slate-700 text-white text-xs font-bold hover:opacity-90">Ekspor JSON</button>
+              <button type="button" onclick="resetAllVotes()" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold hover:opacity-90">Reset Semua Suara</button>
+            </div>
             <h3 class="text-sm font-extrabold text-[#0B2545]">Tabel Rekapitulasi Suara &amp; Manajemen Ajuan</h3>
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" onclick="exportReport('csv')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:opacity-90">Ekspor CSV</button>
@@ -275,7 +281,37 @@
       </div>
     </section>
   </main>
-
+<!-- MODAL KONFIRMASI KEYAKINAN PILIH KAMPUS -->
+  <div id="campus-confirm-modal" class="hidden fixed inset-0 z-[65] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-200 text-center space-y-4">
+      <div class="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto text-2xl font-extrabold">
+        ⚠️
+      </div>
+      <div class="space-y-1.5">
+        <span class="px-3 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-rose-50 text-rose-600 border border-rose-200">
+          Konfirmasi Identitas Pemilih
+        </span>
+        <h3 class="text-lg font-extrabold text-[#0B2545]">Pastikan Kampus Anda Sudah Benar</h3>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Anda memilih identitas:
+        </p>
+        <div id="confirm-campus-name" class="py-2.5 px-4 rounded-xl bg-cyan-50 border border-cyan-200 text-sm font-extrabold text-[#0B2545]">
+          -
+        </div>
+        <p class="text-[11px] text-rose-600 font-semibold pt-1">
+          Setelah dikonfirmasi, pilihan kampus ini akan DIKUNCI PERMANEN dan tidak dapat diganti lagi di perangkat ini!
+        </p>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5 pt-2">
+        <button type="button" onclick="cancelCampusLock()" class="py-2.5 px-4 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-100 transition">
+          Batal / Pilih Ulang
+        </button>
+        <button type="button" onclick="confirmCampusLock()" class="py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#0B2545] to-[#0097B2] text-white text-xs font-extrabold shadow-md hover:opacity-95 transition">
+          🔒 Ya, Kunci Kampus
+        </button>
+      </div>
+    </div>
+  </div>
   <!-- MODAL DETAIL & SLIDE VIEWER -->
   <div id="detail-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
     <div class="bg-white rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">

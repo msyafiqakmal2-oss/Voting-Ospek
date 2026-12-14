@@ -7,6 +7,7 @@ import { firebaseConfig } from "./firebase-config.js";
 
 const COLLECTION_NAME = "ospek2027_proposals";
 const LOCAL_FALLBACK_KEY = "unida_ospek_2027_firebase_fallback_v3";
+const LOCKED_CAMPUS_STORAGE_KEY = "unida_ospek_2027_locked_campus_v1";
 const ADMIN_PIN = "panitiaospek2027";
 const MAX_VOTES_PER_CATEGORY = 3;
 
@@ -19,6 +20,7 @@ let currentDetailId = null;
 let currentModalTab = "presentation";
 let currentSlideIndex = 0;
 let votingChartInstance = null;
+let pendingCampusCandidate = "";
 
 function updateSyncBadge(connected) {
   const badge = document.getElementById("sync-status");
@@ -111,9 +113,81 @@ function hasCampusVotedProposal(campusName, proposal) {
   );
 }
 
-window.onCampusChange = function() {
+function applyLockedCampusState(campusName) {
+  const selectEl = document.getElementById("voter-campus");
+  if (!selectEl) return;
+
+  if (campusName) {
+    selectEl.value = campusName;
+    selectEl.disabled = true;
+    selectEl.classList.remove("bg-white");
+    selectEl.classList.add("bg-slate-100", "cursor-not-allowed", "opacity-95");
+
+    const labelEl = document.querySelector('label[for="voter-campus"]');
+    if (labelEl) {
+      labelEl.innerHTML = `Identitas Kampus Pemilih <span class="ml-1.5 px-2 py-0.5 rounded bg-emerald-500/25 text-emerald-200 border border-emerald-400/40 text-[9px]">🔒 TERKUNCI PERMANEN</span>`;
+    }
+  } else {
+    selectEl.value = "";
+    selectEl.disabled = false;
+    selectEl.classList.remove("bg-slate-100", "cursor-not-allowed", "opacity-95");
+    selectEl.classList.add("bg-white");
+
+    const labelEl = document.querySelector('label[for="voter-campus"]');
+    if (labelEl) {
+      labelEl.textContent = "Identitas Kampus Pemilih";
+    }
+  }
   updateQuotaDisplay();
   renderGallery();
+}
+
+window.onCampusChange = function() {
+  const savedLocked = localStorage.getItem(LOCKED_CAMPUS_STORAGE_KEY);
+  const selectEl = document.getElementById("voter-campus");
+  if (!selectEl) return;
+
+  if (savedLocked) {
+    applyLockedCampusState(savedLocked);
+    return;
+  }
+
+  const chosen = selectEl.value.trim();
+  if (!chosen) {
+    updateQuotaDisplay();
+    renderGallery();
+    return;
+  }
+
+  pendingCampusCandidate = chosen;
+  const namePreview = document.getElementById("confirm-campus-name");
+  if (namePreview) namePreview.textContent = chosen;
+  document.getElementById("campus-confirm-modal")?.classList.remove("hidden");
+};
+
+window.cancelCampusLock = function() {
+  pendingCampusCandidate = "";
+  const selectEl = document.getElementById("voter-campus");
+  if (selectEl) selectEl.value = "";
+  document.getElementById("campus-confirm-modal")?.classList.add("hidden");
+  updateQuotaDisplay();
+  renderGallery();
+};
+
+window.confirmCampusLock = function() {
+  if (!pendingCampusCandidate) return;
+  localStorage.setItem(LOCKED_CAMPUS_STORAGE_KEY, pendingCampusCandidate);
+  document.getElementById("campus-confirm-modal")?.classList.add("hidden");
+  applyLockedCampusState(pendingCampusCandidate);
+  showToast(`Identitas "${pendingCampusCandidate}" telah dikunci permanen!`);
+  pendingCampusCandidate = "";
+};
+
+window.unlockCampusDevice = function() {
+  if (!confirm("Buka kunci pilihan kampus pada perangkat ini? (Gunakan hanya jika dibutuhkan panitia)")) return;
+  localStorage.removeItem(LOCKED_CAMPUS_STORAGE_KEY);
+  applyLockedCampusState("");
+  showToast("Kunci kampus pada perangkat ini telah dibuka kembali.");
 };
 
 function updateQuotaDisplay() {
@@ -916,6 +990,10 @@ function startHeroBgSlider() {
 
 document.addEventListener("DOMContentLoaded", () => {
   setupDropZone();
+  const savedLockedCampus = localStorage.getItem(LOCKED_CAMPUS_STORAGE_KEY);
+  if (savedLockedCampus) {
+    applyLockedCampusState(savedLockedCampus);
+  }
   initFirebase();
   startHeroBgSlider();
 });
