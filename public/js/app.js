@@ -204,25 +204,20 @@ function updateQuotaDisplay() {
   const box = document.getElementById("quota-indicator");
   if (!box) return;
   if (!campus) {
-    box.innerHTML = `Pilih kampus untuk melihat sisa kuota 3 suara pada tiap sesi.`;
+    box.innerHTML = `Pilih kampus untuk melihat sisa kuota ${MAX_VOTES_PER_CATEGORY} suara pada tiap kategori.`;
     return;
   }
-  const u1 = getCampusVotesUsedInCategory(campus, "Nama dan Filosofi");
-  const u2 = getCampusVotesUsedInCategory(campus, "Tagline");
-  const u3 = getCampusVotesUsedInCategory(campus, "Logo dan Branding");
+  const uPpt = getCampusVotesUsedInCategory(campus, "PPT");
+  const uPdf = getCampusVotesUsedInCategory(campus, "PDF");
   box.innerHTML = `
-    <div class="grid grid-cols-3 gap-1.5 mt-1 text-center">
+    <div class="grid grid-cols-2 gap-1.5 mt-1 text-center">
       <div class="bg-black/25 rounded-lg py-1 px-1.5">
-        <span class="block text-[9px] text-cyan-200">Nama/Filosofi</span>
-        <strong class="text-xs text-[#FDE047]">${MAX_VOTES_PER_CATEGORY - u1}/${MAX_VOTES_PER_CATEGORY} sisa</strong>
+        <span class="block text-[9px] text-cyan-200">PPT</span>
+        <strong class="text-xs text-[#FDE047]">${MAX_VOTES_PER_CATEGORY - uPpt}/${MAX_VOTES_PER_CATEGORY} sisa</strong>
       </div>
       <div class="bg-black/25 rounded-lg py-1 px-1.5">
-        <span class="block text-[9px] text-cyan-200">Tagline</span>
-        <strong class="text-xs text-[#FDE047]">${MAX_VOTES_PER_CATEGORY - u2}/${MAX_VOTES_PER_CATEGORY} sisa</strong>
-      </div>
-      <div class="bg-black/25 rounded-lg py-1 px-1.5">
-        <span class="block text-[9px] text-cyan-200">Logo/Brand</span>
-        <strong class="text-xs text-[#FDE047]">${MAX_VOTES_PER_CATEGORY - u3}/${MAX_VOTES_PER_CATEGORY} sisa</strong>
+        <span class="block text-[9px] text-cyan-200">PDF</span>
+        <strong class="text-xs text-[#FDE047]">${MAX_VOTES_PER_CATEGORY - uPdf}/${MAX_VOTES_PER_CATEGORY} sisa</strong>
       </div>
     </div>
   `;
@@ -662,7 +657,7 @@ window.openDetail = function(id, defaultTab = "presentation") {
 
   let modalVoteAction = `<button type="button" onclick="voteFromModal('${item.id}')" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#0B2545] to-[#0097B2] text-white text-xs font-bold shadow-md hover:opacity-95 transition">✓ Vote Ajuan Ini</button>`;
   if (isFullDeck) {
-    modalVoteAction = `<span class="px-4 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">Mode Presentasi Keseluruhan Slide (Voting dilakukan pada sesi 1, 2, dan 3)</span>`;
+    modalVoteAction = `<span class="px-4 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">Mode Presentasi Keseluruhan Slide</span>`;
   } else if (isOwnCampus) {
     modalVoteAction = `<span class="px-4 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">Tidak dapat memilih karya kampus sendiri (${owner})</span>`;
   } else if (alreadyVoted) {
@@ -794,7 +789,7 @@ window.voteProposal = function(id, note = "", fromModal = false) {
 
   const usedInCategory = getCampusVotesUsedInCategory(voterCampus, target.category);
   if (usedInCategory >= MAX_VOTES_PER_CATEGORY) {
-    showToast(`Kuota habis! ${voterCampus} sudah menggunakan ${MAX_VOTES_PER_CATEGORY} suara di sesi "${target.category}".`);
+    showToast(`Kuota habis! ${voterCampus} sudah menggunakan ${MAX_VOTES_PER_CATEGORY} suara di kategori "${target.category}".`);
     return false;
   }
 
@@ -808,9 +803,9 @@ window.voteProposal = function(id, note = "", fromModal = false) {
   const quotaEl = document.getElementById("vconfirm-quota-text");
 
   if (nameEl) nameEl.textContent = target.name;
-  if (metaEl) metaEl.textContent = `Sesi: ${target.category} • Pengusul: ${owner}`;
+  if (metaEl) metaEl.textContent = `Kategori: ${target.category} • Pengusul: ${owner}`;
   if (quotaEl) {
-    quotaEl.textContent = `Sisa kuota ${voterCampus} di sesi ini: ${sisaSebelum}/${MAX_VOTES_PER_CATEGORY} → menjadi ${sisaSesudah}/${MAX_VOTES_PER_CATEGORY} setelah vote.`;
+    quotaEl.textContent = `Sisa kuota ${voterCampus} di kategori ini: ${sisaSebelum}/${MAX_VOTES_PER_CATEGORY} → menjadi ${sisaSesudah}/${MAX_VOTES_PER_CATEGORY} setelah vote.`;
   }
 
   document.getElementById("vote-confirm-modal")?.classList.remove("hidden");
@@ -850,7 +845,7 @@ window.executeConfirmedVote = async function() {
       renderGallery();
     }
     const sisa = MAX_VOTES_PER_CATEGORY - (usedInCategory + 1);
-    showToast(`Berhasil! Suara ${voterCampus} untuk "${target.name}" dicatat (Sisa kuota sesi ini: ${sisa}).`);
+    showToast(`Berhasil! Suara ${voterCampus} untuk "${target.name}" dicatat (Sisa kuota kategori ini: ${sisa}).`);
     if (fromModal) openDetail(id, "voters");
   } catch (err) {
     showToast("Gagal mengirim suara: " + err.message);
@@ -881,8 +876,8 @@ window.renderAdminChart = function() {
   const labels = list.map(p => `${p.name} (${p.ownerCampus || p.studentClass})`);
   const dataVotes = list.map(p => p.votes || 0);
   const bgColors = list.map(p => {
-    if (p.category === "Nama dan Filosofi") return "#0B2545";
-    if (p.category === "Tagline") return "#0097B2";
+    if (p.category === "PPT") return "#0B2545";
+    if (p.category === "PDF") return "#0097B2";
     return "#D97706";
   });
 
@@ -909,7 +904,7 @@ window.renderAdminChart = function() {
           callbacks: {
             afterLabel: function(ctx) {
               const item = list[ctx.dataIndex];
-              return item ? `Sesi: ${item.category}` : "";
+              return item ? `Kategori: ${item.category}` : "";
             }
           }
         }
@@ -935,19 +930,18 @@ window.renderCategoryDonutAndPodium = function() {
       .reduce((sum, p) => sum + (p.votes || 0), 0);
 
     const dataCats = [
-      countCat("Nama dan Filosofi"),
-      countCat("Tagline"),
-      countCat("Logo dan Branding")
+      countCat("PPT"),
+      countCat("PDF")
     ];
 
     if (donutChartInstance) donutChartInstance.destroy();
     donutChartInstance = new Chart(donutCanvas.getContext("2d"), {
       type: "doughnut",
       data: {
-        labels: ["Nama & Filosofi", "Tagline", "Logo & Branding"],
+        labels: ["PPT", "PDF"],
         datasets: [{
           data: dataCats,
-          backgroundColor: ["#0B2545", "#0097B2", "#D97706"],
+          backgroundColor: ["#0B2545", "#0097B2"],
           borderWidth: 2,
           borderColor: "#FFFFFF",
           hoverOffset: 6
@@ -1077,7 +1071,7 @@ window.exportReport = function(format) {
   let dataStr = "", mime = "";
   if (format === "json") { dataStr = JSON.stringify(list, null, 2); mime = "application/json"; }
   else {
-    const rows = [["ID", "Sesi Kategori", "Judul Usulan", "Kampus Pengusul", "Suara", "Daftar Kampus Pemilih"]];
+    const rows = [["ID", "Kategori", "Judul Usulan", "Kampus Pengusul", "Suara", "Daftar Kampus Pemilih"]];
     list.forEach(p => {
       const voters = (p.voterLog || []).map(v => v.voterId).join(" | ");
       rows.push([p.id, `"${p.category}"`, `"${p.name}"`, `"${p.ownerCampus || p.studentClass}"`, p.votes || 0, `"${voters}"`]);
@@ -1115,6 +1109,7 @@ function startHeroBgSlider() {
     });
   }, 4500);
 }
+
 function syncCampusDropdowns() {
   const voterSelect = document.getElementById("voter-campus");
   const propSelect = document.getElementById("prop-campus");
@@ -1124,7 +1119,7 @@ function syncCampusDropdowns() {
   propSelect.innerHTML = `<option value="">-- Pilih Kampus Pengusul --</option>`;
 
   Array.from(voterSelect.options).forEach(opt => {
-    if (!opt.value) return; // Lewati opsi placeholder kosong
+    if (!opt.value) return;
     const newOpt = document.createElement("option");
     newOpt.value = opt.value;
     newOpt.textContent = opt.textContent;
@@ -1133,6 +1128,7 @@ function syncCampusDropdowns() {
 
   if (currentPropVal) propSelect.value = currentPropVal;
 }
+
 document.addEventListener("DOMContentLoaded", () => {
   syncCampusDropdowns();
   setupDropZone();
