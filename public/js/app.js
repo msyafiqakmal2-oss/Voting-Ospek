@@ -20,9 +20,9 @@ let currentDetailId = null;
 let currentModalTab = "presentation";
 let currentSlideIndex = 0;
 let votingChartInstance = null;
+let donutChartInstance = null;
 let pendingCampusCandidate = "";
 let pendingVotePayload = null;
-let donutChartInstance = null;
 
 function updateSyncBadge(connected) {
   const badge = document.getElementById("sync-status");
@@ -118,6 +118,13 @@ function hasCampusVotedProposal(campusName, proposal) {
 function applyLockedCampusState(campusName) {
   const selectEl = document.getElementById("voter-campus");
   if (!selectEl) return;
+
+  // Otomatis buka kunci jika nama kampus lama tidak ada di daftar <option> terbaru
+  const isValidOption = Array.from(selectEl.options).some(opt => opt.value === campusName);
+  if (campusName && !isValidOption) {
+    localStorage.removeItem(LOCKED_CAMPUS_STORAGE_KEY);
+    campusName = "";
+  }
 
   if (campusName) {
     selectEl.value = campusName;
@@ -754,18 +761,19 @@ window.openZoom = function(url, caption) { document.getElementById("zoom-img").s
 window.closeZoom = function() { document.getElementById("zoom-modal").classList.add("hidden"); };
 window.closeModal = function() { document.getElementById("detail-modal").classList.add("hidden"); currentDetailId = null; };
 
-window.voteFromModal = async function(id) {
+window.voteFromModal = function(id) {
   const note = (document.getElementById("modal-vote-note")?.value || "").trim();
-  if (await voteProposal(id, note)) openDetail(id, "voters");
+  window.voteProposal(id, note, true);
 };
 
-window.voteProposal = async function(id, note = "") {
+window.voteProposal = function(id, note = "", fromModal = false) {
   const campusSelect = document.getElementById("voter-campus");
   const voterCampus = campusSelect ? campusSelect.value.trim() : "";
 
   if (!voterCampus) {
     showToast("Pilih Identitas Kampus Anda terlebih dahulu di bagian atas!");
     campusSelect?.focus();
+    window.scrollTo({ top: 0, behavior: "smooth" });
     return false;
   }
 
@@ -790,13 +798,49 @@ window.voteProposal = async function(id, note = "") {
     return false;
   }
 
+  const sisaSebelum = MAX_VOTES_PER_CATEGORY - usedInCategory;
+  const sisaSesudah = sisaSebelum - 1;
+
+  pendingVotePayload = { id, note, fromModal, voterCampus, target, usedInCategory };
+
+  const nameEl = document.getElementById("vconfirm-proposal-name");
+  const metaEl = document.getElementById("vconfirm-proposal-meta");
+  const quotaEl = document.getElementById("vconfirm-quota-text");
+
+  if (nameEl) nameEl.textContent = target.name;
+  if (metaEl) metaEl.textContent = `Sesi: ${target.category} • Pengusul: ${owner}`;
+  if (quotaEl) {
+    quotaEl.textContent = `Sisa kuota ${voterCampus} di sesi ini: ${sisaSebelum}/${MAX_VOTES_PER_CATEGORY} → menjadi ${sisaSesudah}/${MAX_VOTES_PER_CATEGORY} setelah vote.`;
+  }
+
+  document.getElementById("vote-confirm-modal")?.classList.remove("hidden");
+  return false;
+};
+
+window.cancelVoteConfirm = function() {
+  pendingVotePayload = null;
+  document.getElementById("vote-confirm-modal")?.classList.add("hidden");
+};
+
+window.executeConfirmedVote = async function() {
+  if (!pendingVotePayload) return;
+  const { id, note, fromModal, voterCampus, target, usedInCategory } = pendingVotePayload;
+  document.getElementById("vote-confirm-modal")?.classList.add("hidden");
+  pendingVotePayload = null;
+
   const now = new Date();
-  const timeStr = now.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }) + ", " + now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+  const timeStr =
+    now.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }) +
+    ", " +
+    now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
   const logEntry = { voterId: voterCampus, time: timeStr, note };
 
   try {
     if (isFirebaseReady && db) {
-      await updateDoc(doc(db, COLLECTION_NAME, id), { votes: increment(1), voterLog: arrayUnion(logEntry) });
+      await updateDoc(doc(db, COLLECTION_NAME, id), {
+        votes: increment(1),
+        voterLog: arrayUnion(logEntry)
+      });
     } else {
       target.votes = (target.votes || 0) + 1;
       if (!target.voterLog) target.voterLog = [];
@@ -807,10 +851,9 @@ window.voteProposal = async function(id, note = "") {
     }
     const sisa = MAX_VOTES_PER_CATEGORY - (usedInCategory + 1);
     showToast(`Berhasil! Suara ${voterCampus} untuk "${target.name}" dicatat (Sisa kuota sesi ini: ${sisa}).`);
-    return true;
+    if (fromModal) openDetail(id, "voters");
   } catch (err) {
     showToast("Gagal mengirim suara: " + err.message);
-    return false;
   }
 };
 
@@ -842,7 +885,44 @@ window.renderAdminChart = function() {
     if (p.category === "Tagline") return "#0097B2";
     return "#D97706";
   });
-  window.renderCategoryDonutAndPodium = function() {
+
+  if (votingChartInstance) votingChartInstance.destroy();
+
+  votingChartInstance = new Chart(canvas.getContext("2d"), {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [{
+        label: "Jumlah Suara Kampus",
+        data: dataVotes,
+        backgroundColor: bgColors,
+        borderRadius: 8,
+        maxBarThickness: 48
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            afterLabel: function(ctx) {
+              const item = list[ctx.dataIndex];
+              return item ? `Sesi: ${item.category}` : "";
+            }
+          }
+        }
+      },
+      scales: {
+        y: { beginAtZero: true, ticks: { stepSize: 1, precision: 0 } },
+        x: { ticks: { font: { size: 11, weight: "bold" } } }
+      }
+    }
+  });
+};
+
+window.renderCategoryDonutAndPodium = function() {
   const votableList = [...getProposals()]
     .filter(p => p.category !== "Keseluruhan Slide")
     .sort((a, b) => (b.votes || 0) - (a.votes || 0));
@@ -922,42 +1002,6 @@ window.renderAdminChart = function() {
       </div>
     `;
   }).join("");
-};
-
-  if (votingChartInstance) votingChartInstance.destroy();
-
-  votingChartInstance = new Chart(canvas.getContext("2d"), {
-    type: "bar",
-    data: {
-      labels,
-      datasets: [{
-        label: "Jumlah Suara Kampus",
-        data: dataVotes,
-        backgroundColor: bgColors,
-        borderRadius: 8,
-        maxBarThickness: 48
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          callbacks: {
-            afterLabel: function(ctx) {
-              const item = list[ctx.dataIndex];
-              return item ? `Sesi: ${item.category}` : "";
-            }
-          }
-        }
-      },
-      scales: {
-        y: { beginAtZero: true, ticks: { stepSize: 1, precision: 0 } },
-        x: { ticks: { font: { size: 11, weight: "bold" } } }
-      }
-    }
-  });
 };
 
 window.renderAdmin = function() {
