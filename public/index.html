@@ -171,10 +171,9 @@
                 <p class="text-xs text-slate-500">Grafik diperbarui otomatis secara real-time berdasarkan sesi kategori.</p>
               </div>
               <select id="chart-category-filter" onchange="renderAdminChart()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-[#0B2545] bg-slate-50">
-                <option value="all">Semua Sesi Voting</option>
-                <option value="Nama dan Filosofi">Sesi 1: Nama &amp; Filosofi</option>
-                <option value="Tagline">Sesi 2: Tagline</option>
-                <option value="Logo dan Branding">Sesi 3: Logo &amp; Branding</option>
+                <option value="all">Semua Kategori</option>
+                <option value="PPT">PPT</option>
+                <option value="PDF">PDF</option>
               </select>
             </div>
             <div class="h-72 w-full">
@@ -191,10 +190,9 @@
             <div class="h-56 w-full flex items-center justify-center">
               <canvas id="category-donut-chart"></canvas>
             </div>
-            <div class="flex flex-wrap justify-center gap-3 text-[11px] font-bold text-slate-600 pt-1">
-              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#0B2545]"></span>Nama &amp; Filosofi</span>
-              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#0097B2]"></span>Tagline</span>
-              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#D97706]"></span>Logo &amp; Branding</span>
+            <div class="flex flex-wrap justify-center gap-4 text-[11px] font-bold text-slate-600 pt-1">
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#0B2545]"></span>PPT</span>
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#0097B2]"></span>PDF</span>
             </div>
           </div>
         </div>
