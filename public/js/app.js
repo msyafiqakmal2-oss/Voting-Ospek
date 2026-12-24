@@ -1134,6 +1134,7 @@ function syncCampusDropdowns() {
   if (currentPropVal) propSelect.value = currentPropVal;
 }
 document.addEventListener("DOMContentLoaded", () => {
+  syncCampusDropdowns();
   setupDropZone();
   const savedLockedCampus = localStorage.getItem(LOCKED_CAMPUS_STORAGE_KEY);
   if (savedLockedCampus) {
