@@ -165,9 +165,46 @@
               <option value="Logo dan Branding">Sesi 3: Logo &amp; Branding</option>
             </select>
           </div>
-          <div class="h-72 w-full">
-            <canvas id="voting-chart"></canvas>
+          <!-- DIAGRAM VOTING REAL-TIME + DONUT & PODIUM TOP 3 -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Kiri: Diagram Batang -->
+          <div class="lg:col-span-8 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h3 class="text-base font-extrabold text-[#0B2545]">Diagram Perolehan Suara Voting OSPEK 2027</h3>
+                <p class="text-xs text-slate-500">Grafik diperbarui otomatis secara real-time berdasarkan sesi kategori.</p>
+              </div>
+              <select id="chart-category-filter" onchange="renderAdminChart()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-[#0B2545] bg-slate-50">
+                <option value="all">Semua Sesi Voting</option>
+                <option value="Nama dan Filosofi">Sesi 1: Nama &amp; Filosofi</option>
+                <option value="Tagline">Sesi 2: Tagline</option>
+                <option value="Logo dan Branding">Sesi 3: Logo &amp; Branding</option>
+              </select>
+            </div>
+            <div class="h-72 w-full">
+              <canvas id="voting-chart"></canvas>
+            </div>
           </div>
+
+          <!-- Kanan: Diagram Donat Distribusi Kategori -->
+          <div class="lg:col-span-4 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col justify-between space-y-4">
+            <div class="border-b border-slate-100 pb-3">
+              <h3 class="text-base font-extrabold text-[#0B2545]">Distribusi Suara per Sesi</h3>
+              <p class="text-xs text-slate-500">Proporsi suara masuk antar kategori.</p>
+            </div>
+            <div class="h-56 w-full flex items-center justify-center">
+              <canvas id="category-donut-chart"></canvas>
+            </div>
+            <div class="flex flex-wrap justify-center gap-3 text-[11px] font-bold text-slate-600 pt-1">
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#0B2545]"></span>Nama &amp; Filosofi</span>
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#0097B2]"></span>Tagline</span>
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#D97706]"></span>Logo &amp; Branding</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL PODIUM TOP 3 (JUARA SEMENTARA) -->
+        <div id="admin-podium" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
         </div>
 
         <!-- FORM UPLOAD CEPAT KHUSUS ADMIN (TANPA WAJIB TEKS) -->
