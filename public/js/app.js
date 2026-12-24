@@ -21,6 +21,7 @@ let currentModalTab = "presentation";
 let currentSlideIndex = 0;
 let votingChartInstance = null;
 let pendingCampusCandidate = "";
+let donutChartInstance = null;
 
 function updateSyncBadge(connected) {
   const badge = document.getElementById("sync-status");
