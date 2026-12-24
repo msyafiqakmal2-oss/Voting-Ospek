@@ -1115,7 +1115,24 @@ function startHeroBgSlider() {
     });
   }, 4500);
 }
+function syncCampusDropdowns() {
+  const voterSelect = document.getElementById("voter-campus");
+  const propSelect = document.getElementById("prop-campus");
+  if (!voterSelect || !propSelect) return;
 
+  const currentPropVal = propSelect.value;
+  propSelect.innerHTML = `<option value="">-- Pilih Kampus Pengusul --</option>`;
+
+  Array.from(voterSelect.options).forEach(opt => {
+    if (!opt.value) return; // Lewati opsi placeholder kosong
+    const newOpt = document.createElement("option");
+    newOpt.value = opt.value;
+    newOpt.textContent = opt.textContent;
+    propSelect.appendChild(newOpt);
+  });
+
+  if (currentPropVal) propSelect.value = currentPropVal;
+}
 document.addEventListener("DOMContentLoaded", () => {
   setupDropZone();
   const savedLockedCampus = localStorage.getItem(LOCKED_CAMPUS_STORAGE_KEY);
