@@ -841,6 +841,87 @@ window.renderAdminChart = function() {
     if (p.category === "Tagline") return "#0097B2";
     return "#D97706";
   });
+  window.renderCategoryDonutAndPodium = function() {
+  const votableList = [...getProposals()]
+    .filter(p => p.category !== "Keseluruhan Slide")
+    .sort((a, b) => (b.votes || 0) - (a.votes || 0));
+
+  // 1. Render Donut Chart Distribusi Kategori
+  const donutCanvas = document.getElementById("category-donut-chart");
+  if (donutCanvas && typeof Chart !== "undefined") {
+    const countCat = (cat) => votableList
+      .filter(p => p.category === cat)
+      .reduce((sum, p) => sum + (p.votes || 0), 0);
+
+    const dataCats = [
+      countCat("Nama dan Filosofi"),
+      countCat("Tagline"),
+      countCat("Logo dan Branding")
+    ];
+
+    if (donutChartInstance) donutChartInstance.destroy();
+    donutChartInstance = new Chart(donutCanvas.getContext("2d"), {
+      type: "doughnut",
+      data: {
+        labels: ["Nama & Filosofi", "Tagline", "Logo & Branding"],
+        datasets: [{
+          data: dataCats,
+          backgroundColor: ["#0B2545", "#0097B2", "#D97706"],
+          borderWidth: 2,
+          borderColor: "#FFFFFF",
+          hoverOffset: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "62%",
+        plugins: {
+          legend: { display: false }
+        }
+      }
+    });
+  }
+
+  // 2. Render Podium Top 3
+  const podiumEl = document.getElementById("admin-podium");
+  if (!podiumEl) return;
+
+  const top3 = votableList.slice(0, 3);
+  const totalAllVotes = votableList.reduce((sum, p) => sum + (p.votes || 0), 0);
+  const medals = [
+    { badge: "🥇 PERINGKAT #1", bg: "from-amber-50 to-white border-amber-300", text: "text-amber-700" },
+    { badge: "🥈 PERINGKAT #2", bg: "from-slate-50 to-white border-slate-300", text: "text-slate-600" },
+    { badge: "🥉 PERINGKAT #3", bg: "from-orange-50 to-white border-orange-200", text: "text-orange-700" }
+  ];
+
+  podiumEl.innerHTML = top3.map((item, idx) => {
+    const votes = item.votes || 0;
+    const pct = totalAllVotes > 0 ? Math.round((votes / totalAllVotes) * 100) : 0;
+    const style = medals[idx];
+    return `
+      <div class="bg-gradient-to-br ${style.bg} border rounded-2xl p-4 shadow-sm space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-extrabold ${style.text}">${style.badge}</span>
+          <span class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-bold text-slate-600">${item.category}</span>
+        </div>
+        <div>
+          <p class="text-sm font-extrabold text-[#0B2545] truncate">${item.name}</p>
+          <p class="text-xs font-semibold text-slate-500">${item.ownerCampus || item.studentClass}</p>
+        </div>
+        <div class="pt-1">
+          <div class="flex items-center justify-between text-xs mb-1">
+            <strong class="text-[#0097B2]">${votes} suara</strong>
+            <span class="font-bold text-slate-500">${pct}%</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-200/70 rounded-full overflow-hidden">
+            <div class="h-full bg-gradient-to-r from-[#0B2545] to-[#0097B2]" style="width: ${pct}%"></div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join("");
+};
 
   if (votingChartInstance) votingChartInstance.destroy();
 
@@ -892,6 +973,7 @@ window.renderAdmin = function() {
     <div class="bg-white border border-slate-200 p-5 rounded-2xl shadow-sm"><p class="text-xs font-bold text-slate-400 uppercase">Suara Tertinggi Sementara</p><p class="text-lg font-extrabold text-amber-600 mt-1 truncate">${leader}</p></div>`;
 
   renderAdminChart();
+  renderCategoryDonutAndPodium();
 
   document.getElementById("admin-table-body").innerHTML = list.map((item, idx) => {
     const votes = item.votes || 0;
