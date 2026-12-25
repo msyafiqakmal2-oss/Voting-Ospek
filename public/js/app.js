@@ -119,7 +119,6 @@ function applyLockedCampusState(campusName) {
   const selectEl = document.getElementById("voter-campus");
   if (!selectEl) return;
 
-  // Otomatis buka kunci jika nama kampus lama tidak ada di daftar <option> terbaru
   const isValidOption = Array.from(selectEl.options).some(opt => opt.value === campusName);
   if (campusName && !isValidOption) {
     localStorage.removeItem(LOCKED_CAMPUS_STORAGE_KEY);
@@ -256,6 +255,37 @@ window.handleFileSelect = function(e) {
   if (e.target.files?.length > 0) handleMultipleFiles(e.target.files);
 };
 
+async function extractPdfPages(file, maxPages = 15) {
+  if (!window.pdfjsLib) return [];
+  const arrayBuffer = await file.arrayBuffer();
+  const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  const total = Math.min(pdf.numPages, maxPages);
+  const slides = [];
+
+  for (let i = 1; i <= total; i++) {
+    const page = await pdf.getPage(i);
+    const viewport = page.getViewport({ scale: 1.0 });
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await page.render({ canvasContext: ctx, viewport }).promise;
+
+    const rawDataUrl = canvas.toDataURL("image/jpeg", 0.72);
+    const compressed = await compressImageDataUrl(rawDataUrl, 680, 0.68);
+    slides.push({
+      slideNum: i,
+      title: `Halaman ${i} — ${file.name}`,
+      subtitle: `PDF • Halaman ${i} dari ${pdf.numPages}`,
+      paragraphs: [],
+      slideExplanation: `Halaman ${i}`,
+      images: [compressed],
+      isFullSlideImage: true
+    });
+  }
+  return slides;
+}
+
 async function handleMultipleFiles(fileList) {
   const allowed = ["PPTX", "PPT", "PDF", "PNG", "JPG", "JPEG", "SVG"];
   const sortedFiles = Array.from(fileList).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
@@ -274,6 +304,17 @@ async function handleMultipleFiles(fileList) {
     } else if (ext === "SVG") {
       const rawUrl = await readFileAsDataURL(file);
       if (rawUrl.length < 250000) compressedImgUrl = rawUrl;
+    } else if (ext === "PDF") {
+      try {
+        showToast(`Merender halaman PDF "${file.name}"...`);
+        slides = await extractPdfPages(file, 15);
+        if (slides.length === 0) {
+          showToast(`PDF "${file.name}" gagal dirender. Pastikan PDF tidak terkunci password.`);
+        }
+      } catch (err) {
+        console.warn("PDF render error:", err);
+        showToast(`Gagal membaca PDF "${file.name}".`);
+      }
     } else if (ext === "PPTX" && typeof JSZip !== "undefined") {
       try {
         showToast(`Mengekstrak slide dari "${file.name}"...`);
@@ -281,6 +322,8 @@ async function handleMultipleFiles(fileList) {
         slides = parsed.slides;
         extractedImages = parsed.images;
       } catch (err) { console.warn(err); }
+    } else if (ext === "PPT") {
+      showToast(`Format .PPT lama tidak bisa diekstrak otomatis. Convert dulu ke .PPTX atau PDF/JPG!`);
     }
 
     pendingFiles.push({ fileName: file.name, fileType: ext, fileSize: sizeMB, fileDataUrl: compressedImgUrl, slides, extractedImages });
@@ -358,7 +401,8 @@ async function extractPptxDeep(file) {
     slideMediaMap[slideNum] = mediaList;
   }
 
-  const templateMediaSet = new Set(Object.keys(mediaUsageCount).filter(k => slideFiles.length >= 5 && mediaUsageCount[k] >= 4));
+  // Jangan buang gambar yang dipakai di banyak slide (bisa jadi itu background/desain utama slide)
+  const templateMediaSet = new Set();
   const slides = [];
   const contentImagesSet = new Set();
 
@@ -407,7 +451,7 @@ function renderDroppedFilesList() {
         ${f.fileDataUrl ? `<img src="${f.fileDataUrl}" class="w-12 h-9 object-cover rounded border border-slate-200 shrink-0" />` : `<span class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#0B2545] text-white shrink-0">${f.fileType}</span>`}
         <div class="min-w-0">
           <p class="text-xs font-bold text-slate-800 truncate">Slide #${idx + 1} — ${f.fileName}</p>
-          <p class="text-[11px] text-slate-500">Ukuran: ${f.fileSize}</p>
+          <p class="text-[11px] text-slate-500">Ukuran: ${f.fileSize} • ${(f.slides || []).length || (f.fileDataUrl ? 1 : 0)} halaman</p>
         </div>
       </div>
       <button type="button" onclick="removePendingFile(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold hover:bg-rose-100 shrink-0">Hapus</button>
@@ -922,7 +966,6 @@ window.renderCategoryDonutAndPodium = function() {
     .filter(p => p.category !== "Keseluruhan Slide")
     .sort((a, b) => (b.votes || 0) - (a.votes || 0));
 
-  // 1. Render Donut Chart Distribusi Kategori
   const donutCanvas = document.getElementById("category-donut-chart");
   if (donutCanvas && typeof Chart !== "undefined") {
     const countCat = (cat) => votableList
@@ -958,7 +1001,6 @@ window.renderCategoryDonutAndPodium = function() {
     });
   }
 
-  // 2. Render Podium Top 3
   const podiumEl = document.getElementById("admin-podium");
   if (!podiumEl) return;
 
