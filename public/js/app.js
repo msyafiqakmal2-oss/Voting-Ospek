@@ -307,7 +307,7 @@ async function handleMultipleFiles(fileList) {
     } else if (ext === "PDF") {
       try {
         showToast(`Merender halaman PDF "${file.name}"...`);
-        slides = await extractPdfPages(file, 15);
+        slides = await extractPdfPages(file, 25);
         if (slides.length === 0) {
           showToast(`PDF "${file.name}" gagal dirender. Pastikan PDF tidak terkunci password.`);
         }
